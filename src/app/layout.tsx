@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarNav, SidebarSkeleton } from "@/components/site/sidebar-nav";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { SearchPalette } from "@/components/site/search-palette";
+import { MobileNav } from "@/components/site/mobile-nav";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -16,6 +17,16 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+// A distinct editorial serif for headings — the "reference book" feel the
+// visual design pass calls for (docs/03-ROADMAP.md Phase 4), paired with
+// Geist Sans for body/UI text so the two don't compete.
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {
@@ -40,19 +51,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
         <TooltipProvider>
-          <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4">
-            <div className="flex items-center gap-5">
-              <Link href="/" className="font-semibold">
+          <header className="print-hidden flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4">
+            <div className="flex items-center gap-2 md:gap-5">
+              <MobileNav>
+                <Suspense fallback={<SidebarSkeleton />}>
+                  <SidebarNav />
+                </Suspense>
+              </MobileNav>
+              <Link href="/" className="font-heading text-lg font-semibold">
                 macOS Mastery Guide
               </Link>
-              <nav className="hidden items-center gap-4 text-sm text-muted-foreground sm:flex">
+              <nav className="hidden items-center gap-4 text-sm text-muted-foreground md:flex">
                 <Link href="/commands" className="hover:text-foreground">
                   Commands
                 </Link>
@@ -67,7 +83,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </header>
           <div className="flex flex-1">
-            <aside className="hidden w-64 shrink-0 border-r md:block">
+            <aside className="print-hidden hidden w-64 shrink-0 border-r md:block">
               <Suspense fallback={<SidebarSkeleton />}>
                 <SidebarNav />
               </Suspense>

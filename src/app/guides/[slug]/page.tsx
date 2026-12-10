@@ -131,7 +131,7 @@ async function GuideBody({ params }: { params: Promise<{ slug: string }> }) {
         </p>
       </div>
 
-      <div className="mt-4">
+      <div className="print-hidden mt-4">
         <GuideActions
           slug={slug}
           bookmarked={row.bookmarked != null}
@@ -165,7 +165,7 @@ async function GuideBody({ params }: { params: Promise<{ slug: string }> }) {
       )}
 
       {(prevGuide || nextGuide) && (
-        <div className="mt-8 flex items-center justify-between gap-4 border-t pt-6 text-sm">
+        <div className="print-hidden mt-8 flex items-center justify-between gap-4 border-t pt-6 text-sm">
           {prevGuide ? (
             <Link
               href={`/guides/${prevGuide.slug}`}

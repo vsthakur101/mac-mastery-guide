@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "cn";
 import type { SearchResult } from "@/db/search";
 
 // Debounce + request-order guard: fetches fire ~150ms after typing settles,
@@ -18,15 +20,21 @@ import type { SearchResult } from "@/db/search";
 const DEBOUNCE_MS = 150;
 
 export function SearchPalette() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   // Only ever set from the fetch's own callback, never synchronously in the
   // effect body — the empty-query case is handled by deriving `results`
   // below instead of resetting this state eagerly.
   const [fetchedResults, setFetchedResults] = useState<SearchResult[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
   const latestQueryRef = useRef("");
   const trimmedQuery = query.trim();
   const results = trimmedQuery ? fetchedResults : [];
+  // Clamped at render time rather than reset via an effect whenever
+  // `results` changes — same derived-state approach as `results` itself.
+  const activeResultIndex =
+    results.length === 0 ? -1 : Math.min(activeIndex, results.length - 1);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -64,6 +72,24 @@ export function SearchPalette() {
     if (!next) setQuery("");
   }
 
+  function onInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (results.length === 0) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((i) => Math.max(i - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const target = results[activeResultIndex];
+      if (target) {
+        setOpen(false);
+        router.push(`/guides/${target.slug}`);
+      }
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <Button
@@ -86,25 +112,43 @@ export function SearchPalette() {
         <div className="p-3">
           <input
             autoFocus
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="search-results"
+            aria-activedescendant={
+              activeResultIndex >= 0
+                ? `search-result-${activeResultIndex}`
+                : undefined
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={onInputKeyDown}
             placeholder="Search guides…"
             className="w-full border-b bg-transparent px-1 py-2 text-base outline-none placeholder:text-muted-foreground"
           />
         </div>
         {trimmedQuery && (
-          <ul className="max-h-80 overflow-y-auto border-t">
+          <ul id="search-results" role="listbox" className="max-h-80 overflow-y-auto border-t">
             {results.length === 0 && (
               <li className="px-4 py-6 text-center text-sm text-muted-foreground">
                 No guides match &ldquo;{trimmedQuery}&rdquo;.
               </li>
             )}
-            {results.map((result) => (
-              <li key={result.slug}>
+            {results.map((result, index) => (
+              <li
+                key={result.slug}
+                id={`search-result-${index}`}
+                role="option"
+                aria-selected={index === activeResultIndex}
+              >
                 <Link
                   href={`/guides/${result.slug}`}
                   onClick={() => setOpen(false)}
-                  className="block px-4 py-3 hover:bg-muted"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  className={cn(
+                    "block px-4 py-3 hover:bg-muted",
+                    index === activeResultIndex && "bg-muted",
+                  )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{result.title}</span>
