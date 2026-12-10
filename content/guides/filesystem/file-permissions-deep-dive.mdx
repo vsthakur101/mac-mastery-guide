@@ -7,7 +7,7 @@ difficulty: "intermediate"
 summary: "What rwx, octal notation, chmod and chown actually change on disk."
 commands: ["chmod", "chown", "chgrp", "ls", "stat"]
 tags: ["permissions", "gui-vs-cli"]
-related: []
+related: ["acls-on-macos", "extended-attributes-xattr"]
 macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
 lastVerified: "2026-12-10"
 status: "published"
@@ -30,10 +30,25 @@ Each set has three possible bits: **r**ead, **w**rite, **x**ecute. On a
 directory, `x` means something slightly different: it lets you `cd` into it
 or access files inside by name, not "run" it.
 
+```mermaid
+flowchart LR
+  A[Request to access a file] --> B{Are you the owner?}
+  B -- yes --> O[Owner permissions apply]
+  B -- no --> C{Are you in the file's group?}
+  C -- yes --> G[Group permissions apply]
+  C -- no --> H[Other permissions apply]
+```
+
+Try it yourself — click any bit to toggle it and watch the octal number and
+the `chmod` command update:
+
+<PermissionBits initial="rw-r--r--" />
+
 ## Reading `ls -l` output
 
 <Terminal
   prompt="alice@macbook ~ %"
+  copyable
   steps={[
     {
       command: "ls -l script.sh",
@@ -66,6 +81,7 @@ mode for a plain file.
 
 <Terminal
   prompt="alice@macbook ~ %"
+  mode="autoplay"
   steps={[
     {
       command: "ls -l script.sh",
@@ -79,9 +95,15 @@ mode for a plain file.
   ]}
 />
 
-`chmod 755` sets owner to `rwx` (7), and group/other to `r-x` (5) each — the
-standard mode for a script or program anyone should be able to run but only
-the owner should be able to edit.
+<Explain of="chmod 755">
+  <Bit position="owner" value="rwx (7)" meaning="can read, write, and execute/enter" />
+  <Bit position="group" value="r-x (5)" meaning="can read and execute/enter, not write" />
+  <Bit position="other" value="r-x (5)" meaning="same as group: read and execute/enter" />
+</Explain>
+
+<CommandRef name="chmod" /> sets owner to `rwx` (7), and group/other to
+`r-x` (5) each — the standard mode for a script or program anyone should be
+able to run but only the owner should be able to edit.
 
 `chmod` also accepts symbolic syntax, which is often clearer when you're
 changing one thing rather than setting the whole mode: `chmod +x script.sh`
@@ -138,6 +160,6 @@ on a Mac.)
 ## What's next
 
 POSIX `rwx` bits are the baseline, but macOS layers two more systems on top:
-**ACLs** for finer-grained per-user rules (`ls -le`, `chmod +a`), and
-**extended attributes** like the quarantine flag that Gatekeeper reads. Both
-get their own guides.
+[**ACLs**](/guides/acls-on-macos) for finer-grained per-user rules (`ls
+-le`, `chmod +a`), and [**extended attributes**](/guides/extended-attributes-xattr)
+like the quarantine flag that Gatekeeper reads.

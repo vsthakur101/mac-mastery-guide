@@ -3,6 +3,15 @@ import { db, sqlite } from "../src/db/client";
 
 migrate(db, { migrationsFolder: "./drizzle" });
 
+// This app has no auth system (see docs/01-ARCHITECTURE.md) — bookmarks and
+// progress always belong to this single local user, row id 1, seeded once
+// here so later inserts can reference userId 1 without checking it exists.
+sqlite
+  .prepare(
+    `INSERT OR IGNORE INTO users (id, name, created_at) VALUES (1, 'You', ?)`,
+  )
+  .run(new Date().toISOString());
+
 // FTS5 virtual tables aren't representable in Drizzle's schema, so they're
 // created here with raw SQL instead of a generated migration. Safe to
 // re-run: CREATE VIRTUAL TABLE IF NOT EXISTS is idempotent.

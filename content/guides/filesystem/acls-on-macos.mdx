@@ -1,0 +1,101 @@
+---
+title: "ACLs on macOS"
+slug: "acls-on-macos"
+module: "filesystem"
+order: 17
+difficulty: "intermediate"
+summary: "How Access Control Lists layer finer-grained, per-user rules on top of the basic owner/group/other permission bits."
+commands: ["chmod", "ls", "sudo"]
+tags: ["permissions", "acls"]
+related: ["file-permissions-deep-dive", "extended-attributes-xattr"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-10"
+status: "published"
+---
+
+The classic `rwx` owner/group/other bits (see <CommandRef name="chmod" /> in
+the [permissions deep dive](/guides/file-permissions-deep-dive)) can only
+describe three parties. macOS — like most modern Unix systems — layers
+**Access Control Lists (ACLs)** on top, which let you grant specific
+permissions to specific additional users or groups without changing the
+base mode bits at all.
+
+## Seeing whether a file has an ACL
+
+Plain `ls -l` hides ACLs entirely. Add `-e` to reveal them:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "ls -le report.pdf",
+      output:
+        "-rw-r--r--@ 1 alice  staff  48213 Nov 12 09:14 report.pdf\n 0: group:everyone deny delete",
+    },
+  ]}
+/>
+
+That `@` after the mode bits (not `+`, which is the older ACL marker on some
+systems) means the file also carries **extended attributes** — covered in
+its own guide. The lines below the `ls -le` output, numbered `0:`, `1:`, and
+so on, are the actual ACL entries, each one an independent allow/deny rule
+evaluated in order.
+
+## Adding a rule with `chmod +a`
+
+ACL entries are managed through `chmod`, using `+a` (add), `-a` (remove at
+a given index), or `=a` (replace all entries):
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: 'chmod +a "bob allow read,write" report.pdf',
+    },
+    {
+      command: "ls -le report.pdf",
+      output:
+        "-rw-r--r--+ 1 alice  staff  48213 Nov 12 09:14 report.pdf\n 0: user:bob allow read,write",
+    },
+  ]}
+/>
+
+Now `bob` can read and write `report.pdf` even though the base mode bits
+(`rw-r--r--`) say group and other only get read access. ACL entries are
+checked **before** the base permission bits, and an explicit `deny` entry
+always wins over a later `allow` — order matters.
+
+<Callout type="tip">
+  ACL permission names are more granular than `rwx`: `read`, `write`,
+  `append`, `delete`, `execute`, `delete_child`, `readattr`, `writeattr`, and
+  several more. `read,write` above is shorthand for the two most common
+  ones; run `man chmod` for the full list.
+</Callout>
+
+## Removing an entry
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{ command: "chmod -a# 0 report.pdf" }]}
+/>
+
+`-a#` removes the entry at a specific index (here, entry `0`) rather than
+by matching its text — useful once a file has several rules and you only
+want one gone.
+
+<Pitfall>
+  Because ACLs are evaluated before the base permission bits, a file that
+  *looks* locked down by `ls -l` (say, `644`) can still be fully writable by
+  someone else if an ACL entry grants it. When "permission denied"
+  troubleshooting doesn't add up from the mode bits alone, check `ls -le`
+  before assuming the base bits are the whole story.
+</Pitfall>
+
+## Where ACLs actually show up
+
+Most personal files never get an explicit ACL — you'd add one by hand for a
+specific sharing need. Where they matter by default is **file sharing**:
+macOS's Sharing preferences and `sharing` command-line tool manage SMB/AFP
+share permissions largely through ACLs layered on top of a share point's
+base Unix permissions, which is why a shared folder's effective permissions
+can look more complex than a plain `ls -l` suggests.

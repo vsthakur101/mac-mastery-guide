@@ -1,0 +1,90 @@
+---
+title: "zsh vs bash"
+slug: "zsh-vs-bash"
+module: "shell"
+order: 5
+difficulty: "beginner"
+summary: "Why macOS switched its default shell from bash to zsh, and what that actually changes for scripts and dotfiles."
+commands: ["zsh", "bash", "chsh", "echo"]
+tags: ["shell", "gui-vs-cli"]
+related: []
+macosVersions: ["Catalina", "Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-10"
+status: "published"
+---
+
+Every new Terminal window on a modern Mac starts in **zsh**. If you've used
+Linux, or an older Mac, or followed a tutorial written a few years back, you
+may be used to **bash** instead — here's what actually changed, and why it
+mattered more than most shell swaps do.
+
+## Checking which shell you're in
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "echo $SHELL", output: "/bin/zsh" },
+    { command: "echo $0", output: "-zsh" },
+  ]}
+/>
+
+`$SHELL` reports your *login* shell (what Terminal starts you in);
+`echo $0` reports what's actually running right now, which can differ if
+you've manually launched `bash` from inside a zsh session, say.
+
+## Why Apple switched
+
+macOS made zsh the default starting with Catalina (2019), for a
+straightforward licensing reason: bash versions 4 and later are licensed
+under GPLv3, which Apple avoids shipping in macOS for legal reasons. Apple
+had been stuck shipping the ancient bash 3.2 (from 2007) for over a decade
+as a result — missing over a decade of bash's own improvements — while zsh,
+licensed under the much more permissive MIT-style license, could be kept
+current.
+
+<Callout type="tip">
+  bash is still installed on every Mac — at that same old 3.2 — so existing
+  `#!/bin/bash` scripts keep working unchanged. Nothing about the switch
+  removed bash; it only changed what a *new interactive shell* starts as.
+</Callout>
+
+## What actually changed for you
+
+zsh is close enough to bash that most everyday commands, pipes, and simple
+scripts behave identically — both trace back to the same POSIX shell
+lineage. The differences that actually bite people:
+
+- **Globbing is stricter by default.** `ls *.txt` in an empty directory
+  errors in zsh (`no matches found`) instead of passing the literal
+  asterisk through, which some older bash scripts quietly relied on.
+- **Array indexing starts at 1, not 0** — a classic zsh surprise for anyone
+  coming from bash, Python, or JavaScript.
+- **Dotfiles are different files.** zsh reads `.zshrc`/`.zprofile`/`.zshenv`
+  instead of bash's `.bashrc`/`.bash_profile` — a `.bashrc` full of aliases
+  and `PATH` tweaks simply isn't read by zsh at all. (The full load-order
+  guide for both shells covers this in detail.)
+- **Prompt customization syntax differs** — `PS1` tricks for bash don't
+  directly translate to zsh's prompt theming (`PROMPT`, `precmd`, etc.).
+
+## Switching back to bash (or to a newer one)
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "chsh -s /bin/bash" },
+  ]}
+/>
+
+<Pitfall>
+  `chsh -s /bin/bash` only works for shells already listed in
+  `/etc/shells`. If you've installed a newer bash via Homebrew (at
+  `/opt/homebrew/bin/bash`), you need to add that path to `/etc/shells`
+  first (`sudo sh -c 'echo /opt/homebrew/bin/bash >> /etc/shells'`) before
+  `chsh` will accept it — otherwise it fails with "shell not in
+  /etc/shells" and silently leaves your login shell unchanged.
+</Pitfall>
+
+Changing your login shell only affects new Terminal windows going forward —
+it doesn't retroactively change anything about scripts, which always run
+under whatever shell their `#!` shebang line names, independent of your
+interactive shell choice.

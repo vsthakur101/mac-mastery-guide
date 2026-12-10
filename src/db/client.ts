@@ -10,7 +10,6 @@ import * as schema from "./schema";
 const DB_PATH = path.join(process.cwd(), "data", "app.db");
 
 declare global {
-  // eslint-disable-next-line no-var
   var __sqlite: Database.Database | undefined;
 }
 

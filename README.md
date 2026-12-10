@@ -24,4 +24,16 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Status
 
-Phase 0 (project scaffold) — in progress. See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for what's next.
+Phases 0–2 done: the Velite → SQLite content pipeline works end to end, and
+the full interactive component library from
+[docs/05-COMPONENT-SPEC.md](docs/05-COMPONENT-SPEC.md) is built — animated
+`Terminal`, `Mermaid`, `PermissionBits`, `FileTreeAnimated`, `CommandRef`,
+`Explain`/`Bit`, `Callout`/`Pitfall`. Visit `/dev/components` (not in the
+nav) to see every component with sample data. After editing content, resync
+with:
+
+```bash
+npm run sync-content
+```
+
+See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for Phase 3 (search, command reference index, bookmarks/progress) next.

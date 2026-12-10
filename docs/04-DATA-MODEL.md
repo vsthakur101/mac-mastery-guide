@@ -90,10 +90,15 @@ guide_commands: { guideId -> guides.id, commandId -> commands.id }  // composite
 // related guides (self-referential many-to-many, directional for simplicity)
 guide_related: { guideId -> guides.id, relatedGuideId -> guides.id }
 
-// full-text search (SQLite FTS5 virtual table, kept in sync via triggers or
-// re-populated wholesale by the sync script — simplest to just rebuild it
-// each sync run given the content volume)
-guides_fts: VIRTUAL TABLE USING fts5(title, summary, excerpt, content=guides, content_rowid=id)
+// full-text search (SQLite FTS5 virtual table). Standalone, not an
+// "external content" table tied to `guides` via content_rowid: an
+// external-content table computes deletions by re-reading the referenced
+// content-table row, which breaks for a wipe-and-reinsert sync once the
+// `guides` row a stale index entry pointed at is already gone (this was
+// discovered the hard way during Phase 1 — it corrupts the FTS index).
+// Duplicating a little text costs nothing at this content volume, and a
+// plain `DELETE FROM guides_fts` on a standalone table always just works.
+guides_fts: VIRTUAL TABLE USING fts5(guide_id UNINDEXED, title, summary, excerpt)
 
 // ---- user-local state (NOT rebuilt from content; genuinely persistent) ----
 users: { id integer primary key, name text, createdAt text }

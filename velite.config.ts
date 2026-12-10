@@ -1,6 +1,7 @@
 import { defineConfig, defineCollection, s } from "velite";
 import rehypePrettyCode from "rehype-pretty-code";
 import remarkGfm from "remark-gfm";
+import { remarkMermaid } from "./src/lib/remark-mermaid";
 
 // Mirrors docs/04-DATA-MODEL.md §1 (frontmatter contract) and
 // docs/02-CONTENT-OUTLINE.md (the 10 module slugs).
@@ -45,7 +46,7 @@ export default defineConfig({
   root: "content",
   collections: { guides },
   mdx: {
-    remarkPlugins: [remarkGfm],
+    remarkPlugins: [remarkGfm, remarkMermaid],
     rehypePlugins: [
       [
         rehypePrettyCode,

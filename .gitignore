@@ -47,4 +47,6 @@ next-env.d.ts
 # are the only genuinely persistent data, so this is still safe to delete)
 /data/*.db
 /data/*.db-journal
+/data/*.db-wal
+/data/*.db-shm
 !/data/.gitkeep

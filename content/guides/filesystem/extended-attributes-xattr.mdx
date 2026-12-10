@@ -1,0 +1,111 @@
+---
+title: "Extended Attributes (xattr)"
+slug: "extended-attributes-xattr"
+module: "filesystem"
+order: 18
+difficulty: "intermediate"
+summary: "The quarantine flag, resource forks' modern successor, and how to inspect and clear extended attributes with the xattr command."
+commands: ["xattr", "codesign", "spctl"]
+tags: ["permissions", "security", "gui-vs-cli"]
+related: ["file-permissions-deep-dive", "acls-on-macos"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-10"
+status: "published"
+---
+
+Beyond permission bits and ACLs, macOS files can carry **extended
+attributes** — arbitrary name/value metadata attached to a file that lives
+alongside its data, invisible to `ls -l` and most everyday tools. The one
+every Mac user eventually runs into is `com.apple.quarantine`, the flag
+behind "are you sure you want to open this?" dialogs.
+
+## Where this shows up in the Finder
+
+Download an app or disk image from a browser and macOS tags the file with
+`com.apple.quarantine` the moment the browser finishes writing it — before
+Gatekeeper ever gets involved. That's what triggers the extra confirmation
+dialog the first time you open it, and why a file copied locally (say, via
+AirDrop from another Mac, or built yourself) usually doesn't get the same
+treatment.
+
+## Inspecting attributes from the command line
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "xattr -l ~/Downloads/SomeApp.dmg",
+      output:
+        "com.apple.quarantine: 0081;64a1b2c3;Safari;8F3A2B1C-...",
+    },
+  ]}
+/>
+
+<FileTreeAnimated
+  root="/Users/alice"
+  tree={[
+    {
+      name: "Downloads",
+      type: "dir",
+      children: [{ name: "SomeApp.dmg", type: "file" }],
+    },
+  ]}
+  highlight={["Downloads/SomeApp.dmg"]}
+  expandedByDefault={["Downloads"]}
+/>
+
+The quarantine value itself encodes flags, a timestamp, the responsible
+app, and an event UUID — not meant to be hand-parsed, just present or
+absent.
+
+## Clearing the flag
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "xattr -d com.apple.quarantine SomeApp.dmg" },
+    { command: "xattr -l SomeApp.dmg", output: "" },
+  ]}
+/>
+
+<Pitfall>
+  Clearing the quarantine flag on something you don't trust just makes the
+  warning go away — it doesn't make the file safer. It's a reasonable thing
+  to do for software you've verified yourself (a build from source, a
+  signed release from a developer you trust whose signing certificate
+  Gatekeeper doesn't yet recognize), not a routine step for anything that
+  prompts you.
+</Pitfall>
+
+## How this relates to Gatekeeper and code signing
+
+The quarantine attribute is what *triggers* a Gatekeeper check — the actual
+decision (open it, warn, or block it outright) comes from <CommandRef
+name="spctl" />'s policy evaluation, which in turn depends on whether the
+app is **code-signed** and by whom. You can inspect a binary's signature
+directly with <CommandRef name="codesign" />:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "codesign -dv --verbose=4 /Applications/SomeApp.app",
+      output:
+        "Authority=Developer ID Application: Some Developer (TEAMID1234)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA",
+    },
+  ]}
+/>
+
+Gatekeeper, code signing, and System Integrity Protection all get their own
+dedicated guides in the Security module — extended attributes are just the
+metadata layer that kicks the whole process off.
+
+## Beyond quarantine
+
+`com.apple.quarantine` is the attribute everyone encounters, but xattrs are
+a general-purpose mechanism: Finder tags (`com.apple.metadata:_kMDItemUserTags`),
+Spotlight comments, and some apps' own custom metadata all ride on the same
+system. `xattr -c file` clears **all** extended attributes on a file at
+once — useful when copying a file to a filesystem that doesn't support them
+(like some network shares) causes errors about attributes that can't be
+preserved.

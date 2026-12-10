@@ -13,6 +13,25 @@ import {
   tags,
 } from "../src/db/schema";
 
+// Hand-curated, not derived from guide content — see docs/05-COMPONENT-SPEC.md
+// on <CommandRef>. Only commands actually referenced by a guide need an
+// entry; anything missing here just renders without a description.
+const COMMAND_DESCRIPTIONS: Record<string, string> = {
+  chmod: "Change a file or directory's permission bits or ACL entries.",
+  chown: "Change a file's owning user (and optionally group).",
+  chgrp: "Change a file's owning group.",
+  ls: "List directory contents, with flags to reveal permissions, ACLs, and more.",
+  stat: "Print detailed filesystem metadata for a file.",
+  sudo: "Run a command as another user, most often the superuser (root).",
+  xattr: "Inspect, add, or remove a file's extended attributes.",
+  codesign: "Inspect or create a code signature for an app or binary.",
+  spctl: "Query or configure Gatekeeper's code-signing policy decisions.",
+  zsh: "The Z shell — macOS's default interactive shell since Catalina.",
+  bash: "The Bourne-again shell — Unix's long-time default, macOS's until Catalina.",
+  chsh: "Change a user's login shell.",
+  echo: "Print its arguments (and often the value of an expanded variable).",
+};
+
 // Mirrors docs/02-CONTENT-OUTLINE.md's taxonomy and ordering.
 const MODULES: { slug: string; title: string; order: number }[] = [
   { slug: "orientation", title: "Orientation: What Is macOS", order: 0 },
@@ -100,7 +119,10 @@ function run() {
         if (!commandId) {
           const [cmdRow] = tx
             .insert(commands)
-            .values({ name: commandName })
+            .values({
+              name: commandName,
+              shortDescription: COMMAND_DESCRIPTIONS[commandName] ?? null,
+            })
             .returning({ id: commands.id })
             .all();
           commandId = cmdRow.id;
@@ -127,10 +149,11 @@ function run() {
   });
 
   // Rebuild the FTS index from scratch — simplest approach at this content
-  // volume (see docs/04-DATA-MODEL.md §2).
+  // volume (see docs/04-DATA-MODEL.md §2). `guides_fts` is a standalone FTS5
+  // table (see scripts/migrate.ts), so a blanket delete is always safe.
   sqlite.exec(`DELETE FROM guides_fts;`);
   sqlite.exec(`
-    INSERT INTO guides_fts (rowid, title, summary, excerpt)
+    INSERT INTO guides_fts (guide_id, title, summary, excerpt)
     SELECT id, title, summary, excerpt FROM guides;
   `);
 

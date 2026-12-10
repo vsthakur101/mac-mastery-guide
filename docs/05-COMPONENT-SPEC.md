@@ -34,11 +34,18 @@ The whole "deep dive with animation, illustration, and diagrams" promise comes f
 ```tsx
 <FileTreeAnimated
   root="/Users/alice"
+  tree={[
+    { name: "Library", type: "dir", children: [
+      { name: "Containers", type: "dir" },
+      { name: "Preferences", type: "dir" },
+    ]},
+    { name: "Desktop", type: "dir" },
+  ]}
   highlight={["Library/Containers"]}
   expandedByDefault={["Library"]}
 />
 ```
-**Behavior:** static tree data authored per-guide (not a live scan of any real disk); Framer Motion handles expand/collapse and highlight-pulse animations.
+**Behavior:** static tree data authored per-guide (not a live scan of any real disk) via the `tree` prop; Framer Motion handles expand/collapse. `root` is just the display label at the top — it was the spec's only prop in the original sketch, which had no way to describe actual structure; `tree`/paths-in-`highlight`/`expandedByDefault` were finalized during Phase 2's build. Highlighted nodes get a persistent accent style rather than a one-shot pulse (simpler, and doesn't fight `prefers-reduced-motion`).
 
 ## `<PermissionBits>`
 
