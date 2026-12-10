@@ -1,0 +1,143 @@
+---
+title: "File Permissions Deep Dive"
+slug: "file-permissions-deep-dive"
+module: "filesystem"
+order: 16
+difficulty: "intermediate"
+summary: "What rwx, octal notation, chmod and chown actually change on disk."
+commands: ["chmod", "chown", "chgrp", "ls", "stat"]
+tags: ["permissions", "gui-vs-cli"]
+related: []
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-10"
+status: "published"
+---
+
+Every file and directory on macOS carries a small set of permission bits that
+decide who can read it, write to it, or run it. They look cryptic at first —
+`-rwxr-xr-x` — but once you know what each position means, you can read any
+`ls -l` output at a glance, and `chmod`'s three-digit numbers stop being magic.
+
+## The three permission groups
+
+Every file has **three** sets of permissions, checked in this order:
+
+1. **Owner** — the user who owns the file.
+2. **Group** — everyone in the file's group.
+3. **Other** — everyone else.
+
+Each set has three possible bits: **r**ead, **w**rite, **x**ecute. On a
+directory, `x` means something slightly different: it lets you `cd` into it
+or access files inside by name, not "run" it.
+
+## Reading `ls -l` output
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "ls -l script.sh",
+      output: "-rw-r--r--  1 alice  staff  220 Nov  3 10:02 script.sh",
+    },
+  ]}
+/>
+
+That leading `-rw-r--r--` breaks down as:
+
+| Position | Meaning |
+| --- | --- |
+| `-` | file type (`-` = regular file, `d` = directory, `l` = symlink) |
+| `rw-` | owner (`alice`): read + write, no execute |
+| `r--` | group (`staff`): read only |
+| `r--` | other: read only |
+
+## Octal notation
+
+Each `rwx` triplet is also a 3-bit number: `r` = 4, `w` = 2, `x` = 1, summed
+per group. `rw-r--r--` becomes `644` — the single most common permission
+mode for a plain file.
+
+<Callout type="tip">
+  A quick way to read any octal digit: 4+2+1 = full `rwx` (7), 4+2 = `rw-`
+  (6), 4+1 = `r-x` (5), 4 alone = `r--` (4).
+</Callout>
+
+## Changing permissions with `chmod`
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "ls -l script.sh",
+      output: "-rw-r--r--  1 alice  staff  220 Nov  3 10:02 script.sh",
+    },
+    { command: "chmod 755 script.sh" },
+    {
+      command: "ls -l script.sh",
+      output: "-rwxr-xr-x  1 alice  staff  220 Nov  3 10:02 script.sh",
+    },
+  ]}
+/>
+
+`chmod 755` sets owner to `rwx` (7), and group/other to `r-x` (5) each — the
+standard mode for a script or program anyone should be able to run but only
+the owner should be able to edit.
+
+`chmod` also accepts symbolic syntax, which is often clearer when you're
+changing one thing rather than setting the whole mode: `chmod +x script.sh`
+adds execute for everyone; `chmod go-w script.sh` removes write from group
+and other without touching owner or the execute bits.
+
+<Pitfall>
+  Running `chmod 777` to "fix" a permission error gives **everyone** on the
+  system full read/write/execute access, including other local users and any
+  process running as them. It usually isn't the actual fix — the real
+  problem is almost always wrong *ownership* (see `chown` below) or a
+  misunderstanding of which user the failing process runs as, not missing
+  bits.
+</Pitfall>
+
+## Ownership: `chown` and `chgrp`
+
+Permission bits are checked against the file's owner and group — change
+*those* with `chown` and `chgrp`:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo chown bob script.sh" },
+    { command: "sudo chgrp staff script.sh" },
+    { command: "chown bob:staff script.sh" },
+  ]}
+/>
+
+The last form combines both in one call. Both normally require `sudo`
+because only the file's current owner or the superuser can reassign
+ownership — otherwise a user could reassign a file away from someone else at
+will.
+
+## Inspecting everything at once with `stat`
+
+`ls -l` is convenient for a quick glance; `stat` shows the full picture —
+numeric and symbolic mode, owner, group, and timestamps:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "stat -f '%Sp %Su %Sg %N' script.sh",
+      output: "-rwxr-xr-x alice staff script.sh",
+    },
+  ]}
+/>
+
+(macOS's `stat` is the BSD version — its format flags differ from
+Linux/GNU `stat`, which is a common trip-up when following a Linux tutorial
+on a Mac.)
+
+## What's next
+
+POSIX `rwx` bits are the baseline, but macOS layers two more systems on top:
+**ACLs** for finer-grained per-user rules (`ls -le`, `chmod +a`), and
+**extended attributes** like the quarantine flag that Gatekeeper reads. Both
+get their own guides.
