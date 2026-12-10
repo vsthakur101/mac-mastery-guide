@@ -21,12 +21,15 @@ function toFtsQuery(input: string): string | null {
   return terms.length ? terms.join(" ") : null;
 }
 
+// FTS5's MATCH operator and its hidden `rank` column only resolve reliably
+// against the virtual table's real name, not an alias — so `guides_fts`
+// (not a short alias like `f`) is used throughout this query.
 const searchStmt = sqlite.prepare(`
   SELECT g.slug, g.title, g.summary, g.difficulty, c.title AS categoryTitle
-  FROM guides_fts f
-  JOIN guides g ON g.id = f.guide_id
+  FROM guides_fts
+  JOIN guides g ON g.id = guides_fts.guide_id
   JOIN categories c ON c.id = g.category_id
-  WHERE f MATCH ? AND g.status = 'published'
+  WHERE guides_fts MATCH ? AND g.status = 'published'
   ORDER BY rank
   LIMIT ?
 `);

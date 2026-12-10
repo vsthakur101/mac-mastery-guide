@@ -24,16 +24,21 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Status
 
-Phases 0–2 done: the Velite → SQLite content pipeline works end to end, and
-the full interactive component library from
-[docs/05-COMPONENT-SPEC.md](docs/05-COMPONENT-SPEC.md) is built — animated
-`Terminal`, `Mermaid`, `PermissionBits`, `FileTreeAnimated`, `CommandRef`,
-`Explain`/`Bit`, `Callout`/`Pitfall`. Visit `/dev/components` (not in the
-nav) to see every component with sample data. After editing content, resync
-with:
+Phases 0–3 done. On top of the content pipeline and component library:
+
+- **Search** — ⌘K command palette, backed by a standalone SQLite FTS5 table (`/api/search`).
+- **Command Reference** — `/commands` and `/commands/[name]`, aggregating every guide that mentions a command.
+- **Module landing pages** — `/modules/[slug]`, listing a module's guides with read-progress indicators.
+- **Bookmarks & progress** — per-guide Bookmark / Mark as read buttons (Server Actions), rolled up at `/progress`. Single local user, no auth, per `docs/01-ARCHITECTURE.md`.
+- **Related guides, breadcrumbs, prev/next** — on every guide page.
+
+4 real guides now exist (`file-permissions-deep-dive`, `acls-on-macos`,
+`extended-attributes-xattr`, `zsh-vs-bash`) to exercise all of the above.
+Visit `/dev/components` (not in the nav) to see every MDX component with
+sample data. After editing content, resync with:
 
 ```bash
 npm run sync-content
 ```
 
-See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for Phase 3 (search, command reference index, bookmarks/progress) next.
+See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for Phase 4 (polish & visual identity) next.

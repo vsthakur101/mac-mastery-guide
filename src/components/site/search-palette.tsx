@@ -20,8 +20,13 @@ const DEBOUNCE_MS = 150;
 export function SearchPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
+  // Only ever set from the fetch's own callback, never synchronously in the
+  // effect body — the empty-query case is handled by deriving `results`
+  // below instead of resetting this state eagerly.
+  const [fetchedResults, setFetchedResults] = useState<SearchResult[]>([]);
   const latestQueryRef = useRef("");
+  const trimmedQuery = query.trim();
+  const results = trimmedQuery ? fetchedResults : [];
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -35,32 +40,32 @@ export function SearchPalette() {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
-    const trimmed = query.trim();
-    if (!trimmed) {
-      setResults([]);
-      return;
-    }
-    latestQueryRef.current = trimmed;
+    if (!open || !trimmedQuery) return;
+    latestQueryRef.current = trimmedQuery;
     const timer = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`)
+      fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`)
         .then((res) => res.json())
         .then((data: { results: SearchResult[] }) => {
-          if (latestQueryRef.current === trimmed) setResults(data.results);
+          if (latestQueryRef.current === trimmedQuery)
+            setFetchedResults(data.results);
         })
         .catch(() => {
-          if (latestQueryRef.current === trimmed) setResults([]);
+          if (latestQueryRef.current === trimmedQuery) setFetchedResults([]);
         });
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query, open]);
+  }, [trimmedQuery, open]);
 
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
+  // Clearing the query on close is a direct response to the dialog's own
+  // open/close event, not a derived-state effect — so it belongs in this
+  // handler, not in a useEffect keyed on `open`.
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) setQuery("");
+  }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <Button
         variant="outline"
         size="sm"
@@ -87,11 +92,11 @@ export function SearchPalette() {
             className="w-full border-b bg-transparent px-1 py-2 text-base outline-none placeholder:text-muted-foreground"
           />
         </div>
-        {query.trim() && (
+        {trimmedQuery && (
           <ul className="max-h-80 overflow-y-auto border-t">
             {results.length === 0 && (
               <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-                No guides match &ldquo;{query.trim()}&rdquo;.
+                No guides match &ldquo;{trimmedQuery}&rdquo;.
               </li>
             )}
             {results.map((result) => (
