@@ -1,0 +1,101 @@
+---
+title: "Globbing, Brace Expansion, and zsh's Extended Glob Qualifiers"
+slug: "globbing-and-brace-expansion"
+module: "shell"
+order: 11
+difficulty: "intermediate"
+summary: "What *, ?, and {a,b} actually expand to before a command ever runs, and the zsh-only glob qualifiers that replace a lot of find commands."
+commands: ["echo", "ls", "setopt"]
+tags: ["shell"]
+related: ["pipes-redirection-file-descriptors", "zsh-vs-bash"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`*.txt` isn't special syntax that `ls` or `rm` understands — the **shell**
+expands it into a literal list of matching filenames *before* the command
+ever runs. Understanding this one fact (glob expansion happens first, the
+command never sees the pattern) explains most globbing surprises.
+
+## Basic patterns
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ls" , output: "report.txt  notes.txt  image.png" },
+    { command: "echo *.txt", output: "report.txt notes.txt" },
+    { command: "echo file?.txt", output: "file1.txt" },
+  ]}
+/>
+
+<Explain of="glob metacharacters">
+  <Bit position="*" value="zero or more chars" meaning="matches any number of any characters, including none." />
+  <Bit position="?" value="exactly one char" meaning="matches any single character — file?.txt matches file1.txt but not file10.txt." />
+  <Bit position="[abc]" value="one of a set" meaning="matches any single character from the set — file[12].txt matches file1.txt or file2.txt." />
+</Explain>
+
+Running `echo *.txt` proves the point directly: `echo` just prints its
+arguments verbatim — the fact that you see actual filenames, not the
+literal string `*.txt`, shows the shell already did the expansion before
+`echo` ever ran.
+
+<Pitfall>
+  An empty directory, or a pattern matching nothing, behaves differently
+  across shells by default. bash passes the literal, unexpanded pattern
+  through (so <code>rm *.txt</code> in an empty directory tries to delete
+  a file literally named <code>*.txt</code>, usually failing harmlessly
+  with "no such file"). zsh's default is stricter: <code>no matches
+  found</code>, an error, rather than silently passing the pattern through
+  — generally safer, but it's a real behavior difference worth knowing
+  about if you're porting a bash script.
+</Pitfall>
+
+## Brace expansion — not globbing at all
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "echo file{1,2,3}.txt", output: "file1.txt file2.txt file3.txt" },
+    { command: "mkdir -p project/{src,test,docs}" },
+    { command: "echo {a..e}", output: "a b c d e" },
+  ]}
+/>
+
+Brace expansion is a separate feature from globbing, and the distinction
+matters: `{1,2,3}` expands purely as text, with **no check that any
+matching file exists** — `mkdir -p project/{src,test,docs}` creates all
+three directories in one command precisely *because* brace expansion
+doesn't care whether they already exist, unlike a glob pattern, which only
+expands to files that are actually there.
+
+## zsh's extended glob qualifiers
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "setopt extended_glob" },
+    { command: "ls *.log(.)", output: "error.log  access.log" },
+    { command: "ls *(/)" , output: "docs/  src/  test/"},
+    { command: "ls *(.om[1])", output: "access.log" },
+  ]}
+/>
+
+After `setopt extended_glob` (on by default in most zsh configs via
+frameworks like oh-my-zsh, but not in a bare zsh), parenthesized
+**qualifiers** after a glob pattern filter matches by file type or
+metadata — genuinely replacing a lot of what people reach for `find` to do:
+
+<Explain of="glob qualifiers">
+  <Bit position="(.)" value="plain files only" meaning="excludes directories, symlinks, etc. from the match." />
+  <Bit position="(/)" value="directories only" meaning="the inverse — only match directories." />
+  <Bit position="(.om[1])" value="newest plain file" meaning="order by modification time (om), newest first, take the first (1) result." />
+  <Bit position="(.Lk+10)" value="plain files over 10 KB" meaning="L is size in bytes by default; k switches to kilobytes; +10 means greater than." />
+</Explain>
+
+<Callout type="tip">
+  <code>ls *(.om[1])</code> — "the most recently modified plain file in
+  this directory" — is a genuinely common one-liner in zsh that would
+  otherwise need <code>find . -maxdepth 1 -type f -exec ls -t {'{}'} +</code>
+  or similar; worth memorizing once extended glob qualifiers click.
+</Callout>
