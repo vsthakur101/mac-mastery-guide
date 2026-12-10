@@ -1,0 +1,75 @@
+---
+title: "XNU: How Mach and BSD Fit in One Kernel"
+slug: "xnu-mach-plus-bsd"
+module: "processes-kernel"
+order: 28
+difficulty: "intermediate"
+summary: "XNU is a hybrid: Mach for tasks, memory, and messages, BSD for processes, permissions, files, and sockets, plus I/O Kit for drivers."
+commands: ["uname", "sysctl", "kmutil"]
+tags: ["kernel"]
+related: ["mach-and-microkernels", "the-layer-cake", "process-lifecycle-fork-exec"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**XNU** ("X is Not Unix") is the kernel inside Darwin. Rather than run BSD
+as a separate server on top of [Mach](/guides/mach-and-microkernels), it
+compiles both into one program in one privileged address space, which
+avoids the message-passing overhead of a pure microkernel.
+
+## Who does what
+
+- **Mach** handles tasks and threads, virtual memory, scheduling, and
+  port-based messaging.
+- **BSD** handles processes and PIDs, users and permissions, signals,
+  sockets, filesystems, and the POSIX interface that Unix tools expect.
+- **I/O Kit** is the driver framework.
+
+A single running program is therefore two things at once: a BSD process
+(with a PID and an owner) and a Mach task (with memory and ports).
+
+<LessonDiagram
+  title="Where a system call goes"
+  nodes={[
+    ["app", 0, 0, "Your program", "wants to read a file"],
+    ["lib", 1, 0, "libSystem", "user-space wrapper"],
+    ["trap", 1, 1, "Kernel entry", "trap into XNU"],
+    ["bsd", 0, 1, "BSD layer", "files, sockets, PIDs", 1],
+    ["mach", 1, 2, "Mach layer", "tasks, memory, IPC"],
+  ]}
+  edges={[
+    ["app", "lib", "calls", "A program calls an ordinary C function in libSystem."],
+    ["lib", "trap", "trap", "The function switches the processor into kernel mode."],
+    ["trap", "bsd", "syscall", "Unix requests such as reading a file are served by the BSD side."],
+    ["trap", "mach", "Mach trap", "Messaging and some memory requests use Mach's own set of entry points."],
+  ]}
+/>
+
+## Identifying your kernel
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "uname -v", output: "Darwin Kernel Version 27.2.0: ...; root:xnu-13432.41.4~25/RELEASE_ARM64_T8142" },
+    { command: "sysctl kern.ostype kern.osrelease", output: "kern.ostype: Darwin\nkern.osrelease: 27.2.0" },
+    { command: "kmutil showloaded | head -5" },
+  ]}
+/>
+
+The `xnu-` number is the kernel source version. The ending names the build
+type, processor architecture, and chip. `kmutil showloaded` lists the
+kernel extensions currently loaded.
+
+<Callout type="tip">
+  Apple publishes XNU's source code under the `apple-oss-distributions`
+  organization on GitHub. The `osfmk` folder is the Mach part and `bsd` is
+  the BSD part, so the split described here is visible in the tree itself.
+</Callout>
+
+## Drivers moved outward
+
+Third-party kernel extensions used to be common. Apple now steers
+developers toward **system extensions** and **DriverKit**, which run in
+user space, so a faulty driver is much less likely to panic the Mac. This
+is a step in the microkernel direction without rebuilding the kernel.

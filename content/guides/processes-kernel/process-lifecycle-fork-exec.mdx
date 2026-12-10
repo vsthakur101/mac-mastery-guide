@@ -1,0 +1,95 @@
+---
+title: "Process Lifecycle: fork, exec, Zombies, and Orphans"
+slug: "process-lifecycle-fork-exec"
+module: "processes-kernel"
+order: 29
+difficulty: "intermediate"
+summary: "How one process creates another, what exec replaces, why finished processes linger as zombies, and who adopts a child whose parent exits."
+commands: ["ps", "echo"]
+tags: ["processes"]
+related: ["reading-ps-top-activity-monitor", "job-control", "shell-builtins-vs-external-commands"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Every process except the first one was created by another process. Unix
+splits creation into two steps that sound odd until you see why: first
+**copy** yourself, then **replace** the copy's program.
+
+<LessonDiagram
+  title="What happens when you run ls"
+  nodes={[
+    ["par", 0, 0, "Shell (parent)", "PID 500"],
+    ["ch", 1, 0, "Child: a copy", "new PID 501"],
+    ["ls", 1, 1, "Child runs ls", "still PID 501", 1],
+    ["z", 1, 2, "Finished: zombie", "exit status kept"],
+  ]}
+  edges={[
+    ["par", "ch", "fork()", "The shell forks, creating a child that starts as a copy of itself."],
+    ["ch", "ls", "exec()", "The child replaces its program with ls. The PID and open files stay."],
+    ["ls", "z", "exit()", "When ls finishes, its memory is freed but a small record remains."],
+    ["z", "par", "wait()", "The parent collects the exit status, and the record disappears."],
+  ]}
+/>
+
+The gap between `fork` and `exec` is where a shell sets up redirections and
+pipes for the child. macOS also offers `posix_spawn`, which does both steps
+in one call and is what much of Apple's software uses.
+
+## Parents and children
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Current shell",
+        to: "Its parent",
+        signal: "Read PID and PPID",
+        description: "ps shows the shell's own ID and the ID of the process that started it.",
+      },
+      command: "ps -o pid,ppid,stat,comm -p $$", output: "  PID  PPID STAT COMM\n 5113  5111 S    -zsh" },
+  ]}
+/>
+
+`$$` is the shell's own PID, and **PPID** is its parent's.
+
+## Orphans
+
+An **orphan** is a child whose parent exited first. The kernel hands it to
+`launchd`, which is PID 1.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Temporary subshell",
+        to: "launchd adopts sleep",
+        signal: "Parent exits first",
+        description: "The parentheses start a subshell that backgrounds sleep and then exits.",
+        kind: "change",
+      },
+      command: "(sleep 60 &); ps -ax -o pid,ppid,command | grep '[s]leep 60'", output: " 6120     1 sleep 60" },
+  ]}
+/>
+
+## Zombies
+
+A **zombie** has finished but its parent has not called `wait`. It uses no
+CPU and almost no memory, only a slot in the process table. This one-line
+program makes one and shows it:
+
+```bash
+python3 -c 'import os,time; p=os.fork(); os._exit(0) if p==0 else (time.sleep(1), os.system(f"ps -o pid,ppid,stat,comm -p {p}"))'
+```
+
+The `STAT` column reads `Z` and the command shows as `<defunct>`. It is
+cleaned up as soon as the parent exits.
+
+<Pitfall>
+  You cannot `kill` a zombie, because it is already dead. If zombies keep
+  piling up, the bug is in the **parent** that never waits for its children,
+  so fix or restart that process.
+</Pitfall>

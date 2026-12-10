@@ -1,0 +1,84 @@
+---
+title: "ps, top, and Activity Monitor: Reading the Columns Correctly"
+slug: "reading-ps-top-activity-monitor"
+module: "processes-kernel"
+order: 30
+difficulty: "beginner"
+summary: "Process states, CPU percentages above 100, and why VSZ, RSS, and Activity Monitor's Memory column all disagree about one process."
+commands: ["ps", "top", "htop", "footprint"]
+tags: ["processes", "memory"]
+related: ["virtual-memory-and-memory-pressure", "process-lifecycle-fork-exec"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`ps` takes a snapshot, `top` refreshes live, and Activity Monitor is the
+graphical view. They answer the same questions, but their memory numbers
+measure different things.
+
+## Snapshots with ps
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ps -ax -r -o pid,stat,%cpu,rss,vsz,comm | head -4", output: "  PID STAT  %CPU    RSS       VSZ COMM\n 4821 R    142.0 812344 489002112 Safari\n  388 Ss    12.5 391200 488990016 WindowServer\n 4902 S      1.1 120480 488801280 Terminal" },
+    { command: "ps -ax -m -o pid,rss,comm | head -4" },
+  ]}
+/>
+
+`-r` sorts by CPU and `-m` sorts by memory. `RSS` and `VSZ` are in
+kilobytes.
+
+- **STAT**: `R` running or ready, `S` sleeping briefly, `I` idle for longer
+  than about 20 seconds, `T` stopped, `U` waiting uninterruptibly (often on
+  a disk), `Z` zombie.
+- **%CPU** is per core, so a busy multi-threaded process can show more than
+  100.
+
+## Three memory numbers
+
+<LessonDiagram
+  title="One process, three memory numbers"
+  nodes={[
+    ["p", 1, 0, "One process", "PID 4821"],
+    ["v", 0, 1, "VSZ", "address space reserved"],
+    ["r", 1, 1, "RSS", "pages in RAM now"],
+    ["f", 2, 1, "Memory column", "what it is charged", 1],
+  ]}
+  edges={[
+    ["p", "v", "reserves", "VSZ counts every address range reserved, used or not, so it looks enormous."],
+    ["p", "r", "resides", "RSS counts pages currently in RAM, including ones shared with other processes."],
+    ["p", "f", "costs", "Activity Monitor's Memory column estimates what this process alone is responsible for, including compressed pages."],
+  ]}
+/>
+
+<Pitfall>
+  Hundreds of gigabytes of `VSZ` is normal on a modern Mac and is not a
+  leak. Adding up `RSS` across processes also overcounts, because shared
+  libraries are counted once in each of them.
+</Pitfall>
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "footprint 4821" },
+  ]}
+/>
+
+`footprint` breaks down the same charge that Activity Monitor summarizes.
+
+## Live views
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "top -o cpu" },
+    { command: "top -o mem" },
+  ]}
+/>
+
+Press `q` to quit. `htop` is a friendlier alternative, but it does not ship
+with macOS; you install it with a package manager such as Homebrew. In
+Activity Monitor, use the **CPU** and **Memory** tabs, and double-click a
+process to see its parent and open files.

@@ -1,0 +1,94 @@
+---
+title: "launchd, Part 2: Writing Your Own LaunchAgent"
+slug: "writing-launchd-jobs"
+module: "processes-kernel"
+order: 36
+difficulty: "advanced"
+summary: "Write a property list, load it with launchctl bootstrap, test it with kickstart, inspect it with print, and remove it with bootout."
+commands: ["launchctl", "plutil"]
+tags: ["launchd", "scripting"]
+related: ["launchd-why-it-replaced-everything", "cron-vs-launchd", "path-and-environment-variables"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A job is described by a **property list**. Save your own agents in
+`~/Library/LaunchAgents`, named after the job's label.
+
+## A nightly backup job
+
+Save this as `~/Library/LaunchAgents/com.example.backup.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/rsync</string>
+    <string>-a</string>
+    <string>/Users/alice/Projects/</string>
+    <string>/Users/alice/Backups/Projects/</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>2</integer>
+    <key>Minute</key><integer>30</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/alice/Library/Logs/backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/alice/Library/Logs/backup.log</string>
+</dict>
+</plist>
+```
+
+Other common triggers are `RunAtLoad`, `StartInterval` (every so many
+seconds), `WatchPaths`, and `KeepAlive` (restart it if it exits).
+
+## Load, test, inspect, remove
+
+<LessonDiagram
+  title="The life of a job you wrote"
+  nodes={[
+    ["p", 0, 0, "plist file", "~/Library/LaunchAgents"],
+    ["b", 1, 0, "bootstrap", "into your session"],
+    ["l", 1, 1, "Loaded", "waiting for trigger", 1],
+    ["r", 0, 1, "Running", "schedule or kickstart"],
+    ["o", 0, 2, "Removed", "after bootout"],
+  ]}
+  edges={[
+    ["p", "b", "read by", "bootstrap reads the file you wrote."],
+    ["b", "l", "registers", "The job is now known to launchd but not necessarily running."],
+    ["l", "r", "starts", "Its schedule fires, or you force a run with kickstart."],
+    ["r", "o", "bootout", "bootout unloads the job from your session."],
+  ]}
+/>
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "plutil -lint ~/Library/LaunchAgents/com.example.backup.plist", output: "/Users/alice/Library/LaunchAgents/com.example.backup.plist: OK" },
+    { command: "launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.backup.plist" },
+    { command: "launchctl kickstart -k gui/$(id -u)/com.example.backup" },
+    { command: "launchctl print gui/$(id -u)/com.example.backup | grep -E 'state =|runs =|last exit'", output: "\tstate = not running\n\truns = 1\n\tlast exit code = 0" },
+    { command: "launchctl bootout gui/$(id -u)/com.example.backup" },
+  ]}
+/>
+
+`gui/` followed by your user ID is your graphical login session. A
+`last exit code` of 0 means success. The older `load` and `unload`
+subcommands still exist, but `bootstrap` and `bootout` report errors more
+usefully. After editing the file, boot it out and bootstrap it again.
+
+<Pitfall>
+  A job does not get your shell setup. There is no `~` or `$HOME` expansion
+  in these strings, and `PATH` is minimal, so use absolute paths. Jobs can
+  also be refused access to protected folders such as Desktop, Documents,
+  and Downloads; check the log file first when something works in Terminal
+  but not in launchd.
+</Pitfall>
