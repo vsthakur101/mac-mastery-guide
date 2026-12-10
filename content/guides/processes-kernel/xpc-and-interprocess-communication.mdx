@@ -1,0 +1,76 @@
+---
+title: "XPC: How Apps Talk to Helper Processes"
+slug: "xpc-and-interprocess-communication"
+module: "processes-kernel"
+order: 34
+difficulty: "advanced"
+summary: "Why Mac apps split into several processes, how XPC connects them, and what keeps a privileged helper from doing work for the wrong caller."
+commands: ["ls", "codesign", "launchctl"]
+tags: ["processes", "security"]
+related: ["mach-and-microkernels", "launchd-why-it-replaced-everything"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Processes cannot read each other's memory, so cooperating ones need
+**inter-process communication**. [Pipes](/guides/pipes-redirection-file-descriptors),
+sockets, and signals all count. For apps, Apple's answer is **XPC**: typed
+messages over [Mach ports](/guides/mach-and-microkernels), with `launchd`
+starting the other side when needed.
+
+## Why split an app up
+
+Each XPC service is its own process with its own sandbox and permissions.
+If the part that parses untrusted web content crashes or is exploited, the
+damage stays in that process.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ls /Applications/Safari.app/Contents/XPCServices", output: "com.apple.Safari.BrowserDataImportingService.xpc\ncom.apple.Safari.ContentBlockerLoader.xpc\ncom.apple.Safari.SandboxBroker.xpc\n..." },
+  ]}
+/>
+
+## Privileged helpers
+
+An app that needs root for one task should not run entirely as root. An app
+distributed outside the Mac App Store can instead register a small
+**privileged helper**, a LaunchDaemon that does only that task. On macOS 13
+and later this is done with `SMAppService`, and you approve it in System
+Settings.
+
+<LessonDiagram
+  title="Asking a helper to do one privileged task"
+  nodes={[
+    ["app", 0, 0, "Your app", "ordinary rights"],
+    ["ld", 1, 0, "launchd", "owns service name"],
+    ["h", 1, 1, "Helper", "runs as root", 1],
+  ]}
+  edges={[
+    ["app", "ld", "connects", "The app opens a connection to the helper's named service."],
+    ["ld", "h", "starts", "launchd launches the helper if it is not already running."],
+    ["h", "app", "replies", "The helper checks who is calling, does the one task, and answers."],
+  ]}
+/>
+
+<Pitfall>
+  A privileged helper that accepts any connection is a way for every program
+  on the Mac to act as root. It must verify the caller's code signature, and
+  offer narrow operations such as "install this update", never "run this
+  command".
+</Pitfall>
+
+## Looking at permissions
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "codesign -d --entitlements - /Applications/Safari.app" },
+    { command: "launchctl print system | head -20" },
+  ]}
+/>
+
+**Entitlements** are signed claims about what a program may do, including
+whether it is sandboxed. `launchctl print system` shows the system-wide
+domain where privileged helpers are registered.

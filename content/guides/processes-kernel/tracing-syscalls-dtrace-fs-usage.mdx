@@ -1,0 +1,80 @@
+---
+title: "Watching a Process Work: fs_usage, dtruss, and sample"
+slug: "tracing-syscalls-dtrace-fs-usage"
+module: "processes-kernel"
+order: 38
+difficulty: "advanced"
+summary: "See which files a process touches and which system calls it makes, and understand what System Integrity Protection will not let you trace."
+commands: ["fs_usage", "dtruss", "sample"]
+tags: ["debugging", "kernel"]
+related: ["lsof-open-files-and-sockets", "xnu-mach-plus-bsd"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Almost anything a program does to the outside world is a **system call**
+into [XNU](/guides/xnu-mach-plus-bsd). Watch those calls and you can see
+what a silent or misbehaving program is really doing.
+
+<LessonDiagram
+  title="Observing calls into the kernel"
+  nodes={[
+    ["p", 0, 0, "Process", "being watched"],
+    ["k", 1, 0, "Kernel", "serves system calls", 1],
+    ["t", 1, 1, "Tracing tool", "run with sudo"],
+    ["o", 0, 1, "Your terminal", "one line per event"],
+  ]}
+  edges={[
+    ["p", "k", "syscall", "The program asks the kernel to open, read, or write something."],
+    ["k", "p", "result", "The kernel returns a result or an error code."],
+    ["k", "t", "events", "The tracing tool receives a record of each call."],
+    ["t", "o", "prints", "You read the calls, paths, and errors as they happen."],
+  ]}
+/>
+
+## fs_usage: files and network activity
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo fs_usage -w -f filesys Finder" },
+  ]}
+/>
+
+It must run as root. `-f filesys` limits output to filesystem calls, `-w`
+widens it, and the final word names the process. Stop it with Ctrl-C.
+
+## dtruss: every system call
+
+`dtruss` is a script built on **DTrace**.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo dtruss ./my-program" },
+    { command: "sudo dtruss -p 4821" },
+  ]}
+/>
+
+<Pitfall>
+  With System Integrity Protection on, which is the default, DTrace cannot
+  trace many Apple binaries and protected apps. It works best on programs you
+  built yourself. Do not turn SIP off just to trace something; try
+  `fs_usage`, `sample`, or [`lsof`](/guides/lsof-open-files-and-sockets)
+  first.
+</Pitfall>
+
+## sample: where is it stuck?
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sample 4821 5", output: "Sampling process 4821 for 5 seconds with 1 millisecond of run time between samples" },
+  ]}
+/>
+
+`sample` records what each thread is doing many times a second and writes a
+call-stack report. It is the quickest way to learn why an app is beachballing
+or burning CPU, and it usually needs no `sudo` for your own processes.
+Activity Monitor offers the same thing as **Sample Process**.

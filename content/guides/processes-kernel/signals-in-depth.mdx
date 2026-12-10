@@ -1,0 +1,107 @@
+---
+title: "Signals in Depth: The Full Table, trap, and Stubborn Processes"
+slug: "signals-in-depth"
+module: "processes-kernel"
+order: 31
+difficulty: "intermediate"
+summary: "All 31 macOS signals, how to handle them in a script with trap, and the reasons a process can appear to ignore SIGTERM."
+commands: ["kill", "trap"]
+tags: ["processes", "scripting"]
+related: ["job-control", "process-lifecycle-fork-exec"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A **signal** is a small notification the kernel delivers to a process.
+[Job control](/guides/job-control) introduced the everyday ones. Here is
+the whole set and what a process can do about them.
+
+<LessonDiagram
+  title="What happens when a signal arrives"
+  nodes={[
+    ["s", 1, 0, "Signal sent", "for example TERM"],
+    ["k", 1, 1, "Disposition", "what this process set", 1],
+    ["d", 0, 1, "Default action", "end, stop or discard"],
+    ["i", 2, 1, "Ignored", "nothing happens"],
+    ["h", 1, 2, "Handler runs", "cleanup, maybe exit"],
+  ]}
+  edges={[
+    ["s", "k", "delivers", "The kernel checks how the target process has chosen to treat this signal."],
+    ["k", "d", "unset", "With no choice made, the signal's default action applies."],
+    ["k", "i", "ignore", "The process may have asked to ignore it."],
+    ["k", "h", "catch", "Or it runs its own handler, which decides whether to exit."],
+  ]}
+/>
+
+`SIGKILL` and `SIGSTOP` are the exceptions: they cannot be caught or
+ignored.
+
+## The full table
+
+| No. | Name | Default | Meaning |
+| --- | --- | --- | --- |
+| 1 | HUP | end | terminal closed |
+| 2 | INT | end | Ctrl-C |
+| 3 | QUIT | core dump | Ctrl-\\ |
+| 4 | ILL | core dump | illegal instruction |
+| 5 | TRAP | core dump | debugger trap |
+| 6 | ABRT | core dump | program aborted itself |
+| 7 | EMT | core dump | emulator trap |
+| 8 | FPE | core dump | arithmetic error |
+| 9 | KILL | end | forced kill |
+| 10 | BUS | core dump | bus error |
+| 11 | SEGV | core dump | invalid memory access |
+| 12 | SYS | core dump | bad system call |
+| 13 | PIPE | end | write to a closed pipe |
+| 14 | ALRM | end | timer expired |
+| 15 | TERM | end | polite request to quit |
+| 16 | URG | discard | urgent socket data |
+| 17 | STOP | stop | forced pause |
+| 18 | TSTP | stop | Ctrl-Z |
+| 19 | CONT | discard | resume if stopped |
+| 20 | CHLD | discard | a child changed state |
+| 21 | TTIN | stop | background job tried to read |
+| 22 | TTOU | stop | background job tried to write |
+| 23 | IO | discard | input or output ready |
+| 24 | XCPU | end | CPU time limit exceeded |
+| 25 | XFSZ | end | file size limit exceeded |
+| 26 | VTALRM | end | virtual timer expired |
+| 27 | PROF | end | profiling timer expired |
+| 28 | WINCH | discard | window resized |
+| 29 | INFO | discard | status request, Ctrl-T |
+| 30 | USR1 | end | defined by the program |
+| 31 | USR2 | end | defined by the program |
+
+`kill -l` prints the names. Numbers differ on Linux for several of these,
+so use names in scripts.
+
+## Handling signals in a script
+
+```bash
+#!/bin/zsh
+workdir=$(mktemp -d)
+trap 'rm -rf "$workdir"' EXIT   # runs however the script ends normally
+trap 'exit 130' INT             # Ctrl-C: exit, which triggers EXIT
+trap 'exit 143' TERM            # kill: same idea
+
+sleep 60
+```
+
+The exit codes follow the convention of 128 plus the signal number.
+
+## "It ignores SIGTERM"
+
+- The program installed a handler that never exits, or ignores the signal.
+- It is in state `U`, waiting inside the kernel, and acts only when that
+  wait ends. Even `kill -9` has to wait.
+- It is a `bash` script waiting on a foreground command: the trap runs after
+  that command finishes.
+- It did exit, and `launchd` started a new copy. Check whether the PID
+  changed.
+
+<Pitfall>
+  Reach for `kill -9` last. The process gets no chance to flush data, remove
+  lock files, or clean up temporary files. Send `TERM`, wait a few seconds,
+  and only then escalate.
+</Pitfall>

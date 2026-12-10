@@ -1,0 +1,82 @@
+---
+title: "Mach: Tasks, Threads, Ports, and the Microkernel Idea"
+slug: "mach-and-microkernels"
+module: "processes-kernel"
+order: 27
+difficulty: "intermediate"
+summary: "What Mach contributes to macOS, how a microkernel differs from a monolithic kernel, and why tasks, threads, and ports are the three words worth knowing."
+commands: ["ps", "top", "lsmp"]
+tags: ["kernel", "processes"]
+related: ["xnu-mach-plus-bsd", "xpc-and-interprocess-communication", "nextstep-to-darwin"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A **kernel** is the one program that has full control of the hardware.
+How much should live inside it is an old argument, and macOS carries a bit
+of both answers.
+
+## Monolithic vs microkernel
+
+A **monolithic** kernel runs filesystems, networking, and drivers in the
+same privileged address space as the core scheduler. Calls between those
+parts are ordinary function calls, which is fast, but a bug in any of them
+can take down the whole machine. A **microkernel** keeps only the
+essentials inside (scheduling, memory, message passing) and pushes the
+rest out into ordinary processes that talk by sending messages. That
+isolates failures, at the cost of more crossings between processes.
+
+**Mach** grew into a microkernel design, but macOS does not use it purely
+that way: [XNU](/guides/xnu-mach-plus-bsd) links the BSD layer right into
+the kernel next to Mach.
+
+## The three Mach ideas
+
+- A **task** is a container for resources: an address space and a set of
+  port rights. Every Unix process on macOS has a task underneath it.
+- A **thread** is what the processor actually runs. A task holds one or
+  more of them, and they share its memory.
+- A **port** is a message queue protected by the kernel. Holding a
+  **send right** lets you put messages in; holding the **receive right**
+  lets you take them out.
+
+<LessonDiagram
+  title="A message travels through a port"
+  nodes={[
+    ["a", 0, 0, "Sending task", "holds a send right"],
+    ["p", 1, 0, "Port", "kernel message queue", 1],
+    ["r", 2, 0, "Receiving task", "holds receive right"],
+    ["t", 2, 1, "Thread", "wakes to handle it"],
+  ]}
+  edges={[
+    ["a", "p", "send", "A task with a send right places a message on the port."],
+    ["p", "r", "deliver", "Only the holder of the receive right can take the message off."],
+    ["r", "t", "runs on", "A thread in the receiving task picks it up and does the work."],
+  ]}
+/>
+
+## Seeing threads and ports
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "top -l 1 -n 3 -stats pid,command,th,ports", output: "PID    COMMAND          #TH #PORTS\n4821   Safari           24  1032\n4902   Terminal         9   341\n5113   zsh              1   22" },
+    { command: "ps -M 4821" },
+  ]}
+/>
+
+`#TH` counts threads and `#PORTS` counts port rights. `ps -M` lists each
+thread of one process on its own line.
+
+<Callout type="tip">
+  For a detailed view of one process's ports, `sudo lsmp -p 4821` lists each
+  right it holds. System protections can still refuse access to some Apple
+  processes, even with `sudo`.
+</Callout>
+
+## Why you should care
+
+Most of what feels like "apps talking to the system" on a Mac is Mach
+messages underneath, usually wrapped in friendlier layers such as
+[XPC](/guides/xpc-and-interprocess-communication).
