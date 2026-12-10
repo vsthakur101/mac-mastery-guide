@@ -25,7 +25,7 @@ export default function ModulePage({
   params: Promise<{ slug: string }>;
 }) {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="paper-sheet mx-auto px-6 py-10">
       <Suspense fallback={<ModuleSkeleton />}>
         <ModuleBody params={params} />
       </Suspense>

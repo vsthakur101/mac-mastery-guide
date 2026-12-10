@@ -6,7 +6,7 @@ import { commands, guideCommands } from "@/db/schema";
 
 export default function CommandsPage() {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="paper-sheet mx-auto px-6 py-10">
       <h1 className="text-3xl font-bold">Command Reference</h1>
       <p className="mt-2 text-muted-foreground">
         Every command covered somewhere in the guides, in one place.

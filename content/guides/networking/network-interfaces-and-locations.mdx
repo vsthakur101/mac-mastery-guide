@@ -1,0 +1,74 @@
+---
+title: "Network Interfaces and Locations from the Command Line"
+slug: "network-interfaces-and-locations"
+module: "networking"
+order: 41
+difficulty: "intermediate"
+summary: "Map the Network pane of System Settings to networksetup, scutil, and ifconfig, and switch whole sets of settings with locations."
+commands: ["networksetup", "ifconfig", "scutil"]
+tags: ["networking"]
+related: ["tcp-ip-stack-on-macos", "dns-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS has two names for things. A **network service** is what System
+Settings shows, such as "Wi-Fi". A **device** is the BSD interface under
+it, such as `en0`.
+
+<LessonDiagram
+  title="One configuration, several tools"
+  nodes={[
+    ["gui", 0, 0, "System Settings", "Network pane"],
+    ["cfg", 1, 0, "Configuration", "saved preferences", 1],
+    ["ns", 2, 0, "networksetup", "command line"],
+    ["sc", 0, 1, "scutil", "system view"],
+    ["live", 1, 1, "Interfaces", "what is active now"],
+    ["if", 2, 1, "ifconfig", "interface view"],
+  ]}
+  edges={[
+    ["gui", "cfg", "edits", "Changes in System Settings are saved to the system configuration."],
+    ["ns", "cfg", "edits", "networksetup reads and changes the same settings."],
+    ["cfg", "live", "applies", "The system applies the configuration to the interfaces."],
+    ["sc", "live", "inspects", "scutil reports the live network state, including DNS and proxies."],
+    ["if", "live", "inspects", "ifconfig shows each interface's flags and addresses."],
+  ]}
+/>
+
+## Matching services to devices
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "networksetup -listallhardwareports", output: "Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: ..." },
+    { command: "networksetup -getinfo Wi-Fi" },
+    { command: "ifconfig en0" },
+    { command: "scutil --nwi" },
+  ]}
+/>
+
+You will see more interfaces than you expect. `lo0` is loopback, `awdl0`
+is Apple's peer-to-peer wireless, and `utun` interfaces are tunnels used by
+VPNs and some system services.
+
+## Locations
+
+A **location** is a named set of network settings, handy if one network
+needs a fixed address or special DNS and another does not.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "networksetup -listlocations", output: "Automatic" },
+    { command: "sudo networksetup -createlocation Office populate" },
+    { command: "sudo networksetup -switchtolocation Office" },
+  ]}
+/>
+
+`populate` fills the new location with the default services.
+
+<Pitfall>
+  Switching location replaces your active settings at once, and can drop the
+  connection you are using to type the command. Be careful over SSH.
+</Pitfall>

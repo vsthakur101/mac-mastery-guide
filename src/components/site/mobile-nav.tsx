@@ -12,9 +12,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-// Below `md` the sidebar is hidden entirely (see layout.tsx), so this is
-// the only way to reach it — without it, navigation beyond the current
-// guide would be impossible on a phone.
+// Below `md` the header links are hidden (see layout.tsx); this sheet holds
+// them, plus the chapter list for jumping straight to another chapter.
 export function MobileNav({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 
@@ -43,6 +42,12 @@ export function MobileNav({ children }: { children: ReactNode }) {
           onClick={closeOnLinkClick}
           className="flex flex-col gap-0.5 border-b p-4 text-sm"
         >
+          <Link
+            href="/?view=contents"
+            className="rounded-md px-2 py-1.5 hover:bg-accent"
+          >
+            Contents
+          </Link>
           <Link
             href="/commands"
             className="rounded-md px-2 py-1.5 hover:bg-accent"

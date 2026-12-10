@@ -26,7 +26,7 @@ export function FileTreeAnimated({
   expandedByDefault?: string[];
 }) {
   return (
-    <div className="my-6 rounded-lg border p-4 font-mono text-sm">
+    <div data-interactive="" className="my-6 rounded-lg border p-4 font-mono text-sm">
       <p className="mb-2 text-muted-foreground">{root}</p>
       <TreeLevel
         entries={tree}

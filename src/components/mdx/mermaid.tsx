@@ -56,7 +56,7 @@ export function Mermaid({ chart }: { chart: string }) {
       {svg ? (
         <div dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (
-        <p className="text-sm text-muted-foreground">Rendering diagram…</p>
+        <p data-pending="" className="text-sm text-muted-foreground">Rendering diagram…</p>
       )}
     </div>
   );

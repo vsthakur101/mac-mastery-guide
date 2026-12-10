@@ -1,0 +1,78 @@
+---
+title: "File Sharing: SMB, NFS, and the End of AFP"
+slug: "file-sharing-smb-nfs-afp"
+module: "networking"
+order: 48
+difficulty: "intermediate"
+summary: "Mount network shares from the command line, check how an SMB connection was negotiated, and narrow down why a share is slow."
+commands: ["mount_smbfs", "smbutil", "mount_nfs"]
+tags: ["networking", "filesystem"]
+related: ["bonjour-and-mdns", "rsync-deep-dive", "disk-utilities-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**SMB** is the normal protocol for Mac file sharing, and what Windows and
+most storage boxes speak. **NFS** is common on Unix servers. **AFP**,
+Apple's old protocol, is finished: recent releases have no `mount_afp` at
+all, so move old storage devices to SMB.
+
+<LessonDiagram
+  title="Mounting a share"
+  nodes={[
+    ["m", 0, 0, "Your Mac", "asks for a share"],
+    ["s", 1, 0, "File server", "agrees on a version", 1],
+    ["a", 1, 1, "Authentication", "keychain or prompt"],
+    ["v", 0, 1, "Mounted volume", "looks like a folder"],
+  ]}
+  edges={[
+    ["m", "s", "connects", "The Mac contacts the server and they agree which protocol version to use."],
+    ["s", "a", "challenges", "The server asks you to prove who you are."],
+    ["a", "v", "mounts", "The share appears in the filesystem, usually under /Volumes."],
+  ]}
+/>
+
+## SMB
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "open smb://alice@nas.local/Media" },
+    { command: "mkdir -p ~/mnt/media && mount_smbfs //alice@nas.local/Media ~/mnt/media" },
+    { command: "smbutil view //alice@nas.local" },
+    { command: "smbutil statshares -a" },
+    { command: "umount ~/mnt/media" },
+  ]}
+/>
+
+`statshares` shows the version in use and features such as signing for each
+mounted share.
+
+## NFS
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo mount_nfs -o resvport server.local:/export /private/tmp/export" },
+  ]}
+/>
+
+The target folder must exist. Many servers accept only `resvport`
+connections, which need `sudo`.
+
+## When a share is slow
+
+- Try a wired connection. Wi-Fi is the most common limit.
+- Compare one large file with thousands of small ones. Many small files are
+  slow on any network share.
+- Check `smbutil statshares -a` for an old protocol version.
+- Stop Finder writing `.DS_Store` files to shares:
+  `defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true`,
+  then log out and back in.
+
+<Pitfall>
+  Advice to speed up SMB by turning off signing in `/etc/nsmb.conf` removes
+  protection against tampering. Do not do it on a network you do not fully
+  control.
+</Pitfall>

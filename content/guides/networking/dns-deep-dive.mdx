@@ -1,0 +1,83 @@
+---
+title: "DNS Deep Dive: Why dig and Your Browser Can Disagree"
+slug: "dns-deep-dive"
+module: "networking"
+order: 42
+difficulty: "intermediate"
+summary: "How macOS resolves names, what /etc/hosts and scutil --dns tell you, why dig takes a different path, and how to flush the cache."
+commands: ["dig", "nslookup", "dscacheutil", "scutil", "killall"]
+tags: ["networking", "dns"]
+related: ["tcp-ip-stack-on-macos", "bonjour-and-mdns"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Apps do not talk to DNS servers themselves. They ask the system, and a
+daemon called **mDNSResponder** does the work: it checks `/etc/hosts` and
+its cache, then picks a server according to the current rules.
+
+<LessonDiagram
+  title="How a name becomes an address"
+  nodes={[
+    ["app", 0, 0, "Application", "asks for a name"],
+    ["m", 1, 0, "mDNSResponder", "the system resolver", 1],
+    ["h", 2, 0, "/etc/hosts", "fixed entries"],
+    ["s", 1, 1, "DNS server", "chosen by rules"],
+    ["dg", 0, 1, "dig", "has its own path"],
+  ]}
+  edges={[
+    ["app", "m", "asks", "The app asks the system resolver."],
+    ["m", "h", "checks", "A matching line in the hosts file wins."],
+    ["m", "s", "queries", "Otherwise the answer comes from the cache or a configured server."],
+    ["dg", "s", "directly", "dig builds its own query and skips the hosts file and the system cache."],
+  ]}
+/>
+
+## Two kinds of lookup
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "dscacheutil -q host -a name example.com" },
+    { command: "dig +short example.com" },
+    { command: "dig @1.1.1.1 example.com" },
+    { command: "nslookup example.com" },
+  ]}
+/>
+
+Use `dscacheutil` to see what apps will get. Use `dig` to question a
+particular server. `nslookup` behaves like `dig` here. When they disagree,
+suspect the hosts file, a stale cache, or a rule that sends this domain
+elsewhere.
+
+## The rules
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "scutil --dns | head -12" },
+    { command: "cat /etc/hosts", output: "127.0.0.1\tlocalhost\n255.255.255.255\tbroadcasthost\n::1             localhost" },
+  ]}
+/>
+
+`scutil --dns` lists several **resolvers**. Some apply only to one domain,
+which is how a VPN can answer company names while everything else uses your
+normal server. `.local` names go to multicast DNS, covered in
+[Bonjour](/guides/bonjour-and-mdns).
+
+## Flushing the cache
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo dscacheutil -flushcache" },
+    { command: "sudo killall -HUP mDNSResponder" },
+  ]}
+/>
+
+<Pitfall>
+  Browsers can keep their own DNS cache and may use encrypted DNS of their
+  own. If a flush changes `dscacheutil` output but not the browser's
+  behaviour, look in the browser.
+</Pitfall>

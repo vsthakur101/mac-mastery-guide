@@ -9,7 +9,7 @@ export const instant = false;
 
 export default function ProgressPage() {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="paper-sheet mx-auto px-6 py-10">
       <h1 className="text-3xl font-bold">Your Progress</h1>
       <Suspense fallback={<ProgressSkeleton />}>
         <ProgressBody />

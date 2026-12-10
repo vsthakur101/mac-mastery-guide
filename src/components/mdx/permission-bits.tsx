@@ -45,7 +45,7 @@ export function PermissionBits({ initial = "rwxr-xr-x" }: { initial?: string }) 
   const octal = toOctal(bits);
 
   return (
-    <div className="my-6 rounded-lg border p-4">
+    <div data-interactive="" className="my-6 rounded-lg border p-4">
       <div className="grid grid-cols-3 gap-4 text-center">
         {GROUPS.map((groupName, g) => (
           <div key={groupName}>

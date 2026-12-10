@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { DM_Sans, Fraunces, IBM_Plex_Mono } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,20 +8,21 @@ import { ThemeToggle } from "@/components/site/theme-toggle";
 import { SearchPalette } from "@/components/site/search-palette";
 import { MobileNav } from "@/components/site/mobile-nav";
 import "./globals.css";
+import "./book.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// The book's type: DM Sans for the interface, Fraunces for headings, IBM Plex
+// Mono for code and folios. Long reading text uses Georgia (app/book.css).
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
-// A distinct editorial serif for headings — the "reference book" feel the
-// visual design pass calls for (docs/03-ROADMAP.md Phase 4), paired with
-// Geist Sans for body/UI text so the two don't compete.
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
@@ -43,6 +44,7 @@ const THEME_SCRIPT = `
     var stored = localStorage.getItem('theme');
     var dark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.add('js');
   })();
 `;
 
@@ -51,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${plexMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -72,6 +74,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 macOS Mastery Guide
               </Link>
               <nav className="hidden items-center gap-4 text-sm text-muted-foreground md:flex">
+                <Link href="/?view=contents" className="hover:text-foreground">
+                  Contents
+                </Link>
                 <Link href="/commands" className="hover:text-foreground">
                   Commands
                 </Link>
@@ -85,14 +90,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <ThemeToggle />
             </div>
           </header>
-          <div className="flex flex-1">
-            <aside className="print-hidden hidden w-64 shrink-0 border-r md:block">
-              <Suspense fallback={<SidebarSkeleton />}>
-                <SidebarNav />
-              </Suspense>
-            </aside>
-            <main className="min-w-0 flex-1">{children}</main>
-          </div>
+          <main className="min-w-0 flex-1">{children}</main>
         </TooltipProvider>
       </body>
     </html>
