@@ -40,6 +40,13 @@ started — interactively, as a login shell, or neither.
     end
 `} />
 
+<FlowSteps steps={[
+  { from: "New zsh process", to: ".zshenv", signal: "Read environment setup", description: "If present, the user environment file runs for every normal zsh invocation." },
+  { from: "Login shell", to: ".zprofile", signal: "Run login setup", description: "A login shell reads this file before the interactive setup file." },
+  { from: "Interactive shell", to: ".zshrc", signal: "Load the interactive setup", description: "An interactive shell loads its prompt, bindings, aliases, and other session settings here." },
+  { from: "Login shell", to: ".zlogin", signal: "Run late login setup", description: "A login shell runs this after the earlier startup files. Non-login shells skip both login files." },
+]} />
+
 Two independent questions decide which files run: **is this a login
 shell?** (the first process when you log in, or anything started with
 `zsh -l` / `bash -l`) and **is this an interactive shell?** (one attached to
@@ -106,12 +113,33 @@ in `.zshrc` has already happened.
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "~/.zshenv",
+        to: "Startup marker saved",
+        signal: "Append a diagnostic line",
+        description: "The marker prints whenever this user file is read by zsh.",
+        kind: "change",
+      },
       command: 'echo \'echo "zshenv ran"\' >> ~/.zshenv',
     },
     {
+      flow: {
+        from: "~/.zshrc",
+        to: "Interactive marker saved",
+        signal: "Append a diagnostic line",
+        description: "The marker prints when the interactive startup file is read.",
+        kind: "change",
+      },
       command: 'echo \'echo "zshrc ran"\' >> ~/.zshrc',
     },
-    { command: "zsh -i -c exit", output: "zshenv ran\nzshrc ran" },
+    {
+      flow: {
+        from: "zsh -i",
+        to: "Two startup markers",
+        signal: "Read .zshenv, then .zshrc",
+        description: "The nested interactive non-login shell reads the environment file before the interactive file.",
+      },
+      command: "zsh -i -c exit", output: "zshenv ran\nzshrc ran" },
   ]}
 />
 

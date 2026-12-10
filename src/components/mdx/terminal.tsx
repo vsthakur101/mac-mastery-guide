@@ -5,8 +5,9 @@
 // `mode`/`copyable` options), so Phase 1 guide content keeps working as-is.
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { FlowTransfer, type FlowStep } from "./flow-steps";
 
-type Step = { command: string; output?: string };
+type Step = { command: string; output?: string; flow?: FlowStep };
 
 const CHARS_PER_SECOND = 40;
 
@@ -22,10 +23,12 @@ export function Terminal({
   copyable?: boolean;
 }) {
   const reducedMotion = useReducedMotion();
-  const [visibleCount, setVisibleCount] = useState(reducedMotion ? steps.length : mode === "autoplay" ? 0 : 1);
+  const [visibleCount, setVisibleCount] = useState(1);
+  const [replay, setReplay] = useState(0);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-  const done = visibleCount >= steps.length;
+  const shown = reducedMotion ? steps.length : visibleCount;
+  const done = shown >= steps.length;
 
   // Autoplay: reveal one step at a time, each typed out, then pause before
   // the next. Skipped entirely under prefers-reduced-motion (jumps to final
@@ -33,14 +36,14 @@ export function Terminal({
   // behavior note.
   useEffect(() => {
     if (reducedMotion || mode !== "autoplay" || done) return;
-    const current = steps[visibleCount];
+    const current = steps[visibleCount - 1];
     const typingMs = (current.command.length / CHARS_PER_SECOND) * 1000;
-    const pauseMs = 500;
+    const pauseMs = current.flow ? 1400 : 500;
     const timer = setTimeout(() => {
       setVisibleCount((c) => c + 1);
     }, typingMs + pauseMs);
     return () => clearTimeout(timer);
-  }, [visibleCount, mode, done, reducedMotion, steps]);
+  }, [visibleCount, mode, done, reducedMotion, steps, replay]);
 
   function copy(command: string, index: number) {
     navigator.clipboard?.writeText(command);
@@ -55,29 +58,45 @@ export function Terminal({
         <span className="h-2.5 w-2.5 rounded-full bg-yellow-500/70" />
         <span className="h-2.5 w-2.5 rounded-full bg-green-500/70" />
       </div>
-      <div className="space-y-2 px-4 py-3 font-mono text-neutral-200">
-        {steps.slice(0, Math.max(visibleCount, 1)).map((step, i) => (
+      <div key={replay} className="space-y-2 px-4 py-3 font-mono text-neutral-200">
+        {steps.slice(0, shown).map((step, i) => (
           <TerminalLine
             key={i}
             prompt={prompt}
             step={step}
             // Only the most-recently-revealed line types out; earlier ones
             // (and anything under reduced motion) render fully immediately.
-            animate={!reducedMotion && i === visibleCount - 1 && mode === "autoplay"}
+            animate={!reducedMotion && i === shown - 1}
+            reducedMotion={!!reducedMotion}
             copyable={copyable}
             copied={copiedIndex === i}
             onCopy={() => copy(step.command, i)}
           />
         ))}
       </div>
-      {mode === "step" && !done && (
-        <button
-          type="button"
-          onClick={() => setVisibleCount((c) => c + 1)}
-          className="w-full border-t border-neutral-800 px-4 py-2 text-left text-xs text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200"
-        >
-          Next step →
-        </button>
+      {!reducedMotion && steps.length > 0 && (
+        <div className="print-hidden flex border-t border-neutral-800 text-xs text-neutral-400">
+          <button
+            type="button"
+            onClick={() => {
+              setVisibleCount(1);
+              setReplay((count) => count + 1);
+            }}
+            className="px-4 py-2 hover:bg-neutral-900 hover:text-neutral-200"
+          >
+            Replay
+          </button>
+          {mode === "step" && (
+            <button
+              type="button"
+              disabled={done}
+              onClick={() => setVisibleCount((count) => count + 1)}
+              className="px-4 py-2 hover:bg-neutral-900 hover:text-neutral-200 disabled:opacity-50"
+            >
+              Next step →
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -87,6 +106,7 @@ function TerminalLine({
   prompt,
   step,
   animate,
+  reducedMotion,
   copyable,
   copied,
   onCopy,
@@ -94,15 +114,18 @@ function TerminalLine({
   prompt: string;
   step: Step;
   animate: boolean;
+  reducedMotion: boolean;
   copyable: boolean;
   copied: boolean;
   onCopy: () => void;
 }) {
   const typedCommand = useTypedText(step.command, animate);
+  const [flowReplay, setFlowReplay] = useState(0);
+  const complete = !animate || typedCommand.length === step.command.length;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 4 }}
+      initial={reducedMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
     >
@@ -127,9 +150,9 @@ function TerminalLine({
         )}
       </div>
       <AnimatePresence>
-        {step.output && (!animate || typedCommand.length === step.command.length) && (
+        {step.output && complete && (
           <motion.pre
-            initial={{ opacity: 0, height: 0 }}
+            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             className="mt-1 overflow-hidden whitespace-pre-wrap text-neutral-400"
@@ -138,6 +161,21 @@ function TerminalLine({
           </motion.pre>
         )}
       </AnimatePresence>
+      {step.flow && complete && (
+        <figure className="not-prose my-3 rounded-md border bg-card p-3 font-sans text-card-foreground">
+          <FlowTransfer step={step.flow} active replay={flowReplay} />
+          <figcaption className="mt-2 text-xs text-muted-foreground">
+            {step.flow.description}
+          </figcaption>
+          <button
+            type="button"
+            onClick={() => setFlowReplay((count) => count + 1)}
+            className="print-hidden mt-2 rounded border px-2 py-1 text-xs hover:bg-accent motion-reduce:hidden"
+          >
+            Replay diagram
+          </button>
+        </figure>
+      )}
     </motion.div>
   );
 }

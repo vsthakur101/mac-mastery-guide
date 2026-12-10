@@ -7,7 +7,7 @@ difficulty: "intermediate"
 summary: "The quarantine flag, resource forks' modern successor, and how to inspect and clear extended attributes with the xattr command."
 commands: ["xattr", "codesign", "spctl"]
 tags: ["permissions", "security", "gui-vs-cli"]
-related: ["file-permissions-deep-dive", "acls-on-macos"]
+related: ["file-permissions-deep-dive", "acls-on-macos", "archives-and-compression"]
 macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
 lastVerified: "2026-12-10"
 status: "published"
@@ -34,6 +34,12 @@ treatment.
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "File metadata",
+        to: "xattr output",
+        signal: "Read extended attributes",
+        description: "Lists named attributes stored alongside the file's main data.",
+      },
       command: "xattr -l ~/Downloads/SomeApp.dmg",
       output:
         "com.apple.quarantine: 0081;64a1b2c3;Safari;8F3A2B1C-...",
@@ -63,8 +69,23 @@ absent.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "xattr -d com.apple.quarantine SomeApp.dmg" },
-    { command: "xattr -l SomeApp.dmg", output: "" },
+    {
+      flow: {
+        from: "Quarantine attribute",
+        to: "Attribute absent",
+        signal: "Delete by name",
+        description: "Removes the quarantine metadata entry while leaving the file bytes intact.",
+        kind: "change",
+      },
+      command: "xattr -d com.apple.quarantine SomeApp.dmg" },
+    {
+      flow: {
+        from: "File metadata",
+        to: "Empty listing",
+        signal: "List remaining attributes",
+        description: "If no other entries exist, xattr has nothing to print.",
+      },
+      command: "xattr -l SomeApp.dmg", output: "" },
   ]}
 />
 
@@ -89,6 +110,12 @@ directly with <CommandRef name="codesign" />:
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "Signed app bundle",
+        to: "codesign report",
+        signal: "Read signature metadata",
+        description: "Displays signing details such as identifier and authorities; display mode does not perform verification.",
+      },
       command: "codesign -dv --verbose=4 /Applications/SomeApp.app",
       output:
         "Authority=Developer ID Application: Some Developer (TEAMID1234)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA",

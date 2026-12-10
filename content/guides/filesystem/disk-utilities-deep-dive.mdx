@@ -1,0 +1,146 @@
+---
+title: "Disk Utilities Deep Dive: diskutil list/info/apfs"
+slug: "disk-utilities-deep-dive"
+module: "filesystem"
+order: 20
+difficulty: "intermediate"
+summary: "Listing disks, mounting and unmounting volumes, and creating or resizing APFS volumes from the command line — everything Disk Utility's GUI does, scriptable."
+commands: ["diskutil"]
+tags: ["filesystem", "apfs"]
+related: ["apfs-internals", "fsck-and-first-aid"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`diskutil` is the command-line face of everything Disk Utility.app does —
+every button in that app's GUI maps to a `diskutil` verb underneath, which
+makes it the right tool whenever you need to script disk operations or
+work on a Mac without a usable display (recovery mode, SSH into a headless
+Mac).
+
+## Seeing what's actually attached
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Attached devices",
+        to: "diskutil list",
+        signal: "Enumerate disk objects",
+        description: "Lists whole disks, partitions, and synthesized devices with identifiers.",
+      },
+      command: "diskutil list",
+      output:
+        "/dev/disk0 (internal, physical):\n   #:                       TYPE NAME                    SIZE       IDENTIFIER\n   0:      GUID_partition_scheme                        2.0 TB     disk0\n   1:             Apple_APFS_ISC Container disk1         524.3 MB   disk0s1\n   2:                 Apple_APFS Container disk3         2.0 TB     disk0s2\n\n/dev/disk3 (synthesized):\n   #:                       TYPE NAME                    SIZE       IDENTIFIER\n   0:      APFS Container Scheme -                       +2.0 TB    disk3\n   1:                APFS Volume Macintosh HD             15.2 GB    disk3s1\n   2:                APFS Volume Macintosh HD - Data      412.8 GB   disk3s2",
+    },
+    {
+      flow: {
+        from: "disk3s2",
+        to: "diskutil info",
+        signal: "Read volume properties",
+        description: "Shows the selected object's filesystem and mount point.",
+      },
+      command: "diskutil info disk3s2",
+      output: "   Volume Name:               Macintosh HD - Data\n   Mount Point:               /System/Volumes/Data\n   File System Personality:   APFS\n   Free Space:                1.5 TB",
+    },
+  ]}
+/>
+
+`diskutil list` is almost always the first command to run before anything
+else — it's how you find the actual disk identifier (`disk0`, `disk3s2`)
+every other `diskutil` verb needs, since typing the wrong identifier risks
+operating on the wrong disk entirely.
+
+<Pitfall>
+  A Mac's internal storage reports as a **synthesized** disk (`disk3`
+  above) layered on top of the real physical disk (`disk0`) — this is
+  normal APFS behavior, not a sign of a problem, and is exactly the
+  container/volume relationship covered in
+  [APFS internals](/guides/apfs-internals). Always double- and triple-
+  check the disk identifier before running anything destructive —
+  `diskutil` has no "are you sure" confirmation for most operations run
+  non-interactively, and erasing the wrong disk identifier is
+  unrecoverable.
+</Pitfall>
+
+## Mounting and unmounting
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Mounted volume",
+        to: "Volume off the path tree",
+        signal: "Unmount",
+        description: "The device remains attached while its filesystem is removed from the mount tree.",
+        kind: "change",
+      },
+      command: "diskutil unmount /Volumes/ExternalDrive", output: "Volume ExternalDrive on disk4s2 unmounted" },
+    {
+      flow: {
+        from: "Attached volume",
+        to: "/Volumes/ExternalDrive",
+        signal: "Mount",
+        description: "The filesystem becomes reachable at its assigned mount point.",
+        kind: "change",
+      },
+      command: "diskutil mount disk4s2", output: "Volume ExternalDrive on disk4s2 mounted" },
+    {
+      flow: {
+        from: "Attached disk",
+        to: "Safe to disconnect",
+        signal: "Eject",
+        description: "The disk is taken offline after its mounted volumes are unmounted.",
+        kind: "change",
+      },
+      command: "diskutil eject disk4", output: "Disk disk4 ejected" },
+  ]}
+/>
+
+`unmount` detaches a volume while leaving the physical device attached
+(you can `mount` it again without re-plugging anything); `eject` goes
+further, spinning down and fully disconnecting the whole physical disk —
+the right one to use before physically unplugging a drive, since it also
+unmounts every volume on it in one step.
+
+## Creating and resizing APFS volumes
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "APFS container",
+        to: "Scratch volume",
+        signal: "Add volume without mounting",
+        description: "Creates a volume that shares container space; no mount point is attached.",
+        kind: "change",
+      },
+      command: 'diskutil apfs addVolume disk3 APFS "Scratch" -nomount',
+      output: "Mounting disk\nCreated new APFS Volume disk3s6",
+    },
+  ]}
+/>
+
+Because every volume in a container shares one free-space pool (see
+[APFS internals](/guides/apfs-internals)), adding a new volume doesn't
+require shrinking an existing one or choosing a fixed size up front —
+`addVolume` just adds another named volume to the same container,
+starting at zero and growing on demand. This is the command-line
+equivalent of Disk Utility's "+" button in its APFS container view, and
+is genuinely useful for creating an isolated volume for, say, a disposable
+build environment or a scratch disk you can erase independently of your
+main data.
+
+<Callout type="tip">
+  Resizing an actual *partition* (as opposed to an APFS volume inside a
+  shared container) is the one `diskutil` operation that still has
+  real size constraints and risk — `diskutil resizeVolume` can grow or
+  shrink a partition, but always back up first, and know that shrinking
+  a partition that's nearly full, or that sits before another partition
+  on the disk, can fail or require additional free space to maneuver data
+  around.
+</Callout>

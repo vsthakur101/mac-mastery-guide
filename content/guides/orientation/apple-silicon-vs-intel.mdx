@@ -25,9 +25,30 @@ exist at all) depending on which kind of Mac you're following along on.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "uname -m", output: "arm64" },
-    { command: "arch", output: "arm64" },
-    { command: "sysctl -n machdep.cpu.brand_string", output: "Apple M3 Pro" },
+    {
+      flow: {
+        from: "Running environment",
+        to: "uname -m",
+        signal: "Query machine architecture",
+        description: "Reports the machine architecture exposed to the invoking process.",
+      },
+      command: "uname -m", output: "arm64" },
+    {
+      flow: {
+        from: "Invoking environment",
+        to: "arch",
+        signal: "Query execution architecture",
+        description: "Reports the architecture of the current execution environment.",
+      },
+      command: "arch", output: "arm64" },
+    {
+      flow: {
+        from: "Kernel hardware metadata",
+        to: "Model name",
+        signal: "Read CPU brand string",
+        description: "sysctl retrieves the reported processor brand string.",
+      },
+      command: "sysctl -n machdep.cpu.brand_string", output: "Apple M3 Pro" },
   ]}
 />
 
@@ -48,7 +69,15 @@ automatically the first time it's needed, or you can do it ahead of time:
 
 <Terminal
   prompt="alice@macbook ~ %"
-  steps={[{ command: "softwareupdate --install-rosetta --agree-to-license" }]}
+  steps={[{
+      flow: {
+        from: "Rosetta unavailable",
+        to: "Rosetta available",
+        signal: "Request installation",
+        description: "The software update service installs translation support if needed and available.",
+        kind: "change",
+      },
+      command: "softwareupdate --install-rosetta --agree-to-license" }]}
 />
 
 <Callout type="tip">
@@ -113,6 +142,12 @@ inside that separate chip.
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "Mach-O signature",
+        to: "codesign report",
+        signal: "Read signing metadata",
+        description: "Displays the binary's signature details and flags.",
+      },
       command: "codesign -dv ./my-compiled-tool",
       output: "Signature=adhoc",
     },

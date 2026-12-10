@@ -1,0 +1,136 @@
+---
+title: "Spotlight Metadata and mdfind/mdls"
+slug: "spotlight-mdfind-mdls"
+module: "filesystem"
+order: 19
+difficulty: "intermediate"
+summary: "How Spotlight actually indexes your disk, and the command-line tools (mdfind, mdls, mdutil) that search it without opening the GUI at all."
+commands: ["mdfind", "mdls", "mdutil"]
+tags: ["filesystem", "search"]
+related: ["finding-and-navigating", "extended-attributes-xattr"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Spotlight isn't just the magnifying-glass icon in the menu bar — it's a
+background daemon (`mds`, the metadata server) continuously indexing every
+file's content and metadata into a database, which the command line can
+query directly, often faster and more precisely than typing into the
+Spotlight UI.
+
+## Metadata — more than a filename and a timestamp
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "photo.heic",
+        to: "mdls report",
+        signal: "Fetch indexed attributes",
+        description: "Spotlight reports the metadata fields it knows for the file.",
+      },
+      command: "mdls photo.heic",
+      output:
+        "kMDItemPixelHeight         = 3024\nkMDItemPixelWidth          = 4032\nkMDItemLatitude            = 37.7749\nkMDItemLongitude           = -122.4194\nkMDItemContentCreationDate = 2026-11-02 14:32:00 +0000",
+    },
+  ]}
+/>
+
+`mdls` ("metadata list") dumps every Spotlight-indexed attribute for a
+single file — not just filesystem basics like size and date, but
+content-derived metadata: a photo's GPS coordinates and pixel dimensions,
+a PDF's page count and author, an audio file's duration and bitrate. All
+of this gets extracted by format-specific **Spotlight importer** plugins
+the moment a file is created or modified, which is also most of why
+Spotlight indexing briefly spikes CPU usage right after copying a large
+batch of files onto a Mac.
+
+## Searching from the command line
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Filename predicate",
+        to: "Matching PDFs",
+        signal: "Query indexed names",
+        description: "The metadata index returns paths whose indexed filename matches the predicate.",
+      },
+      command: 'mdfind "kMDItemFSName == *.pdf"' , output: "/Users/alice/Documents/invoice.pdf\n/Users/alice/Downloads/manual.pdf"},
+    {
+      flow: {
+        from: "Budget query",
+        to: "Documents results",
+        signal: "Restrict search scope",
+        description: "Only indexed matches inside Documents are returned.",
+      },
+      command: 'mdfind -onlyin ~/Documents "budget"', output: "/Users/alice/Documents/2026-budget.xlsx" },
+    {
+      flow: {
+        from: "Author predicate",
+        to: "Matching documents",
+        signal: "Match indexed authors",
+        description: "The index tests the author field independently of the filename.",
+      },
+      command: 'mdfind "kMDItemAuthors == \'*Alice*\'"', output: "/Users/alice/Documents/report.docx" },
+  ]}
+/>
+
+`mdfind` is `find` crossed with full-text and metadata search: it can
+match on filename patterns, file *content* (actual text inside documents,
+since Spotlight indexes content, not just names), or any specific metadata
+attribute `mdls` would show you — `-onlyin` scopes the search to one
+directory tree instead of the whole indexed volume.
+
+<Callout type="tip">
+  <code>mdfind -name somefile</code> is the fast way to locate a file by
+  name system-wide without waiting on `find`'s full directory walk —
+  Spotlight's index makes it near-instant even across an entire multi-
+  terabyte drive, which is the entire point of maintaining the index in
+  the first place.
+</Callout>
+
+## When Spotlight gets it wrong (or you don't want it)
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "ExternalDrive",
+        to: "Enabled",
+        signal: "Query indexing state",
+        description: "mdutil asks for the indexing status of the selected volume.",
+      },
+      command: "mdutil -s /Volumes/ExternalDrive", output: "Indexing enabled." },
+    {
+      flow: {
+        from: "Indexing enabled",
+        to: "Indexing disabled",
+        signal: "Disable indexing",
+        description: "The setting changes for the named ScratchDisk volume.",
+        kind: "change",
+      },
+      command: "sudo mdutil -i off /Volumes/ScratchDisk" , output: "/Volumes/ScratchDisk:\n\tIndexing disabled."},
+  ]}
+/>
+
+`mdutil` manages indexing itself: checking status, or turning it off
+entirely for a volume you deliberately don't want indexed (a scratch disk
+full of temporary build artifacts, for instance — reindexing it
+constantly wastes CPU for no benefit). The same effect for a specific
+folder, rather than a whole volume, is what adding it to **Spotlight
+Privacy** in System Settings does under the hood.
+
+<Pitfall>
+  Spotlight intentionally skips files marked with the
+  `com.apple.metadata:kMDItemSkipScanning` extended attribute, and entire
+  volumes/folders listed in Spotlight Privacy — if `mdfind` can't locate a
+  file you know exists, check those two places before assuming the index
+  itself is broken. A genuinely corrupted index is fixed with
+  `sudo mdutil -E /` (erase and rebuild), though this can take a long time
+  on a large drive since it re-scans everything from scratch.
+</Pitfall>

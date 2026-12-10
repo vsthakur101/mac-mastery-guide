@@ -1,0 +1,186 @@
+---
+title: "Archives and Compression: tar, zip/unzip, ditto, hdiutil"
+slug: "archives-and-compression"
+module: "filesystem"
+order: 25
+difficulty: "intermediate"
+summary: "Four different tools for bundling files, and the one macOS-specific gotcha (resource forks and extended attributes) that trips up zip specifically."
+commands: ["tar", "zip", "ditto", "hdiutil"]
+tags: ["filesystem"]
+related: ["extended-attributes-xattr", "rsync-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Four tools, four different jobs: `tar` for the portable Unix standard,
+`zip`/`unzip` for cross-platform compatibility, `ditto` for macOS-native
+copies and archives that actually preserve everything macOS cares about,
+and `hdiutil` for disk images. Picking the wrong one is usually what's
+behind "why did this lose my file's metadata when I unzipped it."
+
+## `tar` — the portable standard
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "project/ tree",
+        to: "project.tar.gz",
+        signal: "Archive entries and gzip stream",
+        description: "tar serializes the tree and compresses the resulting archive.",
+      },
+      command: "tar -czf project.tar.gz project/" },
+    {
+      flow: {
+        from: "project.tar.gz",
+        to: "Restored project tree",
+        signal: "Decompress and extract",
+        description: "tar reconstructs each archived entry under the extraction directory.",
+      },
+      command: "tar -xzf project.tar.gz" },
+    {
+      flow: {
+        from: "Archive headers",
+        to: "Terminal",
+        signal: "List the first three paths",
+        description: "tar lists matching archive entries without extracting their file contents.",
+      },
+      command: "tar -tzf project.tar.gz | head -3", output: "project/\nproject/src/\nproject/src/index.ts" },
+  ]}
+/>
+
+<Explain of="tar -czf / -xzf / -tzf">
+  <Bit position="c" value="create" meaning="build a new archive." />
+  <Bit position="x" value="extract" meaning="unpack an existing archive." />
+  <Bit position="t" value="list" meaning="show the archive's contents without extracting." />
+  <Bit position="z" value="gzip" meaning="compress/decompress through gzip — omit it for an uncompressed .tar." />
+  <Bit position="f" value="file" meaning="the archive filename follows — always the last flag, immediately before the filename argument." />
+</Explain>
+
+## `zip`/`unzip` — the one most other platforms expect
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "project/ tree",
+        to: "project.zip",
+        signal: "Zip entries recursively",
+        description: "zip adds the directory and its descendants to the archive.",
+      },
+      command: "zip -r project.zip project/" },
+    {
+      flow: {
+        from: "project.zip",
+        to: "extracted/",
+        signal: "Extract under destination",
+        description: "unzip writes the archived files under the specified directory.",
+      },
+      command: "unzip project.zip -d extracted/" },
+  ]}
+/>
+
+<Pitfall>
+  Plain `zip` doesn't understand macOS-specific metadata: extended
+  attributes (covered in
+  [extended attributes](/guides/extended-attributes-xattr), including the
+  quarantine flag) and resource forks get silently dropped, or shoved into
+  ugly `__MACOSX/` sidecar files and `._`-prefixed AppleDouble files that
+  show up once the archive is unzipped on another Mac — the clutter
+  everyone has seen and few know the cause of. This is purely a `zip`
+  limitation, not a macOS one.
+</Pitfall>
+
+## `ditto` — the macOS-native alternative
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "project/ tree",
+        to: "project.zip",
+        signal: "Archive with Mac metadata",
+        description: "ditto places resource forks and related metadata in companion archive entries.",
+      },
+      command: "ditto -c -k --sequesterRsrc project/ project.zip" },
+    {
+      flow: {
+        from: "project.zip",
+        to: "extracted/",
+        signal: "Extract with ditto",
+        description: "ditto restores supported Mac metadata alongside the extracted data.",
+      },
+      command: "ditto -x -k project.zip extracted/" },
+    {
+      flow: {
+        from: "source/",
+        to: "destination/",
+        signal: "Copy without resource forks",
+        description: "ditto copies the tree while omitting resource forks and HFS metadata as requested.",
+      },
+      command: "ditto --norsrc source/ destination/" },
+  ]}
+/>
+
+`ditto` is Apple's own copy/archive tool, built specifically to preserve
+every piece of macOS-specific metadata a plain `cp` or `zip` can lose:
+extended attributes, resource forks, ACLs, and code-signing-relevant data.
+`ditto -c -k` makes a zip archive the *correct* way for macOS-to-macOS
+transfers (no `__MACOSX/` clutter); plain `ditto` with no archive flags is
+also just a better `cp -R` for copying whole directory trees, since it
+preserves things a bare `cp -R` quietly drops.
+
+<Callout type="tip">
+  This is exactly why apps distributed as `.app` bundles for macOS are
+  almost always packaged as `.zip` via `ditto`, or as a `.dmg`, rather
+  than a plain `tar` or `zip` — an app bundle's code signature and
+  extended attributes have to survive the trip intact, or Gatekeeper
+  (covered in the Security module) won't trust it on the other end.
+</Callout>
+
+## `hdiutil` — disk images
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Image specification",
+        to: "scratch.dmg",
+        signal: "Create image and filesystem",
+        description: "hdiutil creates an image containing an APFS filesystem labeled Scratch.",
+        kind: "change",
+      },
+      command: "hdiutil create -size 500m -fs APFS -volname Scratch scratch.dmg", output: "created: /Users/alice/scratch.dmg" },
+    {
+      flow: {
+        from: "scratch.dmg",
+        to: "/Volumes/Scratch",
+        signal: "Attach and mount",
+        description: "macOS exposes the image as a virtual disk and mounts its volume.",
+        kind: "change",
+      },
+      command: "hdiutil attach scratch.dmg", output: "/dev/disk5          \tGUID_partition_scheme\n/dev/disk5s1        \tApple_APFS\n/dev/disk5s2        \tApple_APFS Volume    \t/Volumes/Scratch" },
+    {
+      flow: {
+        from: "Mounted image",
+        to: "scratch.dmg remains",
+        signal: "Detach virtual disk",
+        description: "Detaching unmounts the volume and removes the virtual device while retaining the image file.",
+        kind: "change",
+      },
+      command: "hdiutil detach /dev/disk5" },
+  ]}
+/>
+
+A `.dmg` is a disk image — a file that, once **attached** (mounted),
+behaves as a real volume with its own filesystem; this is exactly the
+mechanism behind every macOS app installer that opens as a window with a
+drag-to-Applications shortcut. `hdiutil create` builds a new one from
+scratch, `attach`/`detach` are the disk-image-specific equivalents of
+`diskutil mount`/`unmount` from the
+[disk utilities guide](/guides/disk-utilities-deep-dive).

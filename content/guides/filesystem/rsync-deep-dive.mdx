@@ -1,0 +1,166 @@
+---
+title: "rsync Deep Dive: Mirroring, --delete, and Dry Runs"
+slug: "rsync-deep-dive"
+module: "filesystem"
+order: 26
+difficulty: "intermediate"
+summary: "Why rsync is the backbone of so many backup scripts — incremental transfers, mirroring with --delete, and the trailing-slash gotcha everyone hits once."
+commands: ["rsync"]
+tags: ["filesystem", "backup"]
+related: ["time-machine-internals", "archives-and-compression"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`rsync` ("remote sync") does one thing better than `cp` or a plain
+`scp` ever could: it transfers only what's actually **changed** between
+a source and a destination, down to the byte range within a file — which
+is exactly why it's the tool underneath most real backup scripts, and a
+spiritual cousin of the incremental, block-level thinking covered in
+[Time Machine internals](/guides/time-machine-internals).
+
+## Basic sync, and the trailing-slash gotcha
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Projects/ contents",
+        to: "Backup/Projects/",
+        signal: "Copy into destination",
+        description: "The trailing slash makes the directory contents the transfer root.",
+      },
+      command: "rsync -av Projects/ /Volumes/Backup/Projects/" },
+    {
+      flow: {
+        from: "Projects directory",
+        to: "Backup/Projects",
+        signal: "Copy the directory itself",
+        description: "Without the trailing slash, rsync includes the directory name below the destination.",
+      },
+      command: "rsync -av Projects /Volumes/Backup/" },
+  ]}
+/>
+
+<Pitfall>
+  A trailing slash on the **source** path changes what gets copied, and
+  it's the single most common `rsync` mistake. `rsync -av Projects/ dest/`
+  copies the *contents* of `Projects` into `dest/` (so `dest/main.py`, not
+  `dest/Projects/main.py`); dropping the trailing slash —
+  `rsync -av Projects dest/` — copies the `Projects` directory itself
+  into `dest/`, producing `dest/Projects/main.py` instead. The
+  **destination**'s trailing slash doesn't matter the same way; only the
+  source's does.
+</Pitfall>
+
+<Explain of="rsync -av">
+  <Bit position="-a" value="archive mode" meaning="a bundle of sensible defaults: recursive, preserves permissions, timestamps, and symlinks as symlinks rather than following them." />
+  <Bit position="-v" value="verbose" meaning="print each file as it's transferred, instead of running silently." />
+</Explain>
+
+## Mirroring with `--delete`
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{
+      flow: {
+        from: "Destination has extra paths",
+        to: "Destination mirrors source",
+        signal: "Remove unmatched paths",
+        description: "Within the synchronized tree, rsync removes destination-only entries that the rules allow it to delete.",
+        kind: "change",
+      },
+      command: "rsync -av --delete Projects/ /Volumes/Backup/Projects/" }]}
+/>
+
+By default, `rsync` only ever **adds** files to the destination — a file
+you deleted from the source stays behind at the destination forever,
+which is often *not* what "backup" should mean if you want a true mirror.
+`--delete` makes the destination an exact mirror of the source, removing
+anything at the destination that no longer exists at the source.
+
+<Pitfall>
+  `--delete` is also the single most dangerous flag here: get the source
+  and destination arguments backwards, or mistype the source path so it
+  resolves to an empty or wrong directory, and `--delete` will happily
+  wipe out everything at the destination to match — always run with
+  `--dry-run` first (below) before adding `--delete` to anything you
+  haven't tested, especially in a script that runs unattended.
+</Pitfall>
+
+## Dry runs — rehearsing before anything happens
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Source and destination listings",
+        to: "Planned changes",
+        signal: "Compare without applying",
+        description: "The dry run lists what would be transferred or deleted without performing those operations.",
+      },
+      command: "rsync -av --delete --dry-run Projects/ /Volumes/Backup/Projects/",
+      output: "sending incremental file list\ndeleting old-notes.txt\nsrc/new-feature.ts\n\nsent 1,204 bytes  received 24 bytes  2,456.00 bytes/sec\n(DRY RUN)",
+    },
+  ]}
+/>
+
+`--dry-run` (or `-n`) shows exactly what `rsync` *would* transfer and
+delete, without touching anything — the "(DRY RUN)" marker at the end of
+the summary is the confirmation nothing was actually written. Making this
+step a habit before any `--delete` run is the single highest-value rule in
+this guide.
+
+## Incremental transfers — rsync's actual core trick
+
+<FlowSteps steps={[
+  { from: "Source file list", to: "Receiver", signal: "Compare size and timestamp", description: "By default, the quick check can skip files whose size and modification time already match." },
+  { from: "Receiver's old file", to: "Sender", signal: "Send block signatures", description: "When delta transfer is active and a basis file exists, the receiver summarizes blocks it can reuse." },
+  { from: "Source file", to: "Receiver", signal: "Send references and new bytes", description: "The sender finds matching blocks and transmits references to those blocks plus the bytes the receiver lacks." },
+  { from: "Old blocks and new bytes", to: "Updated destination file", signal: "Reconstruct file", description: "The receiver combines reused blocks and received data to produce the updated file.", kind: "change" },
+]} />
+
+<Callout type="tip">
+  Beyond just skipping files that haven't changed at all, `rsync`'s
+  delta-transfer algorithm can send **only the changed portions** of a
+  file that's merely been partially modified (a large log file with new
+  lines appended, for instance) — it compares block checksums on both
+  ends and transfers just the differing blocks, which is what makes it
+  dramatically faster than a plain `cp` or `scp` for syncing large files
+  that change incrementally over time, especially over a slow network
+  link.
+</Callout>
+
+## Common real-world flags
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Local Projects/",
+        to: "Remote backup directory",
+        signal: "Compress transfer and report progress",
+        description: "rsync negotiates the remote transfer, compresses file data sent over the connection, and reports progress.",
+      },
+      command: "rsync -avz --progress Projects/ user@remote-host:backups/Projects/" },
+    {
+      flow: {
+        from: "Projects/ tree",
+        to: "Backup/Projects/",
+        signal: "Filter excluded entries",
+        description: "The filter rules omit matching node_modules and .git entries from the transfer.",
+      },
+      command: "rsync -av --exclude 'node_modules' --exclude '.git' Projects/ /Volumes/Backup/Projects/" },
+  ]}
+/>
+
+`-z` compresses data in transit (worth adding for a slow network, not
+worth it for a fast local disk-to-disk copy); `--progress` shows a
+live per-file transfer progress bar; `--exclude` skips matching paths
+entirely — genuinely essential for excluding `node_modules`, `.git`, or
+build artifacts from a project backup, both for speed and to avoid backing
+up files that are trivially regenerable anyway.

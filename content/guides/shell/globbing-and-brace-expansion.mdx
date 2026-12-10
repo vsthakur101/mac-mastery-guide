@@ -23,9 +23,30 @@ command never sees the pattern) explains most globbing surprises.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "ls" , output: "report.txt  notes.txt  image.png" },
-    { command: "echo *.txt", output: "report.txt notes.txt" },
-    { command: "echo file?.txt", output: "file1.txt" },
+    {
+      flow: {
+        from: "Directory entries",
+        to: "ls output",
+        signal: "List names",
+        description: "ls displays the entries in the current directory.",
+      },
+      command: "ls" , output: "report.txt  notes.txt  image.png" },
+    {
+      flow: {
+        from: "*.txt",
+        to: "report.txt notes.txt",
+        signal: "Match filenames",
+        description: "zsh expands matching paths into separate arguments before invoking echo.",
+      },
+      command: "echo *.txt", output: "report.txt notes.txt" },
+    {
+      flow: {
+        from: "file?.txt",
+        to: "file1.txt",
+        signal: "Match one character",
+        description: "The question mark matches one character in the filename.",
+      },
+      command: "echo file?.txt", output: "file1.txt" },
   ]}
 />
 
@@ -56,9 +77,30 @@ literal string `*.txt`, shows the shell already did the expansion before
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "echo file{1,2,3}.txt", output: "file1.txt file2.txt file3.txt" },
-    { command: "mkdir -p project/{src,test,docs}" },
-    { command: "echo {a..e}", output: "a b c d e" },
+    {
+      flow: {
+        from: "file{1,2,3}.txt",
+        to: "Three filename strings",
+        signal: "Expand alternatives",
+        description: "Brace expansion builds strings before checking whether any matching files exist.",
+      },
+      command: "echo file{1,2,3}.txt", output: "file1.txt file2.txt file3.txt" },
+    {
+      flow: {
+        from: "project/{src,test,docs}",
+        to: "mkdir arguments",
+        signal: "Expand three paths",
+        description: "mkdir receives separate path arguments and creates the requested directories.",
+      },
+      command: "mkdir -p project/{src,test,docs}" },
+    {
+      flow: {
+        from: "{a..e}",
+        to: "a b c d e",
+        signal: "Expand inclusive range",
+        description: "The shell generates one argument per letter in the range.",
+      },
+      command: "echo {a..e}", output: "a b c d e" },
   ]}
 />
 
@@ -74,10 +116,39 @@ expands to files that are actually there.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "setopt extended_glob" },
-    { command: "ls *.log(.)", output: "error.log  access.log" },
-    { command: "ls *(/)" , output: "docs/  src/  test/"},
-    { command: "ls *(.om[1])", output: "access.log" },
+    {
+      flow: {
+        from: "Extended glob disabled",
+        to: "Extended glob enabled",
+        signal: "Enable shell option",
+        description: "setopt changes pattern parsing for subsequent commands in this shell.",
+        kind: "change",
+      },
+      command: "setopt extended_glob" },
+    {
+      flow: {
+        from: "*.log(.)",
+        to: "Log file arguments",
+        signal: "Keep regular files",
+        description: "The dot qualifier filters out matches that are not regular files.",
+      },
+      command: "ls *.log(.)", output: "error.log  access.log" },
+    {
+      flow: {
+        from: "*(/)",
+        to: "Directory arguments",
+        signal: "Keep directories",
+        description: "The slash qualifier keeps only directories before ls runs.",
+      },
+      command: "ls *(/)" , output: "docs/  src/  test/"},
+    {
+      flow: {
+        from: "*(.om[1])",
+        to: "Newest regular file",
+        signal: "Sort by modification time",
+        description: "The qualifiers keep regular files, order most recently modified first, and select the first match.",
+      },
+      command: "ls *(.om[1])", output: "access.log" },
   ]}
 />
 

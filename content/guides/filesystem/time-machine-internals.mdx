@@ -1,0 +1,103 @@
+---
+title: "Time Machine Internals: How APFS Snapshots Make It Possible"
+slug: "time-machine-internals"
+module: "filesystem"
+order: 22
+difficulty: "intermediate"
+summary: "What a local snapshot actually is, why Time Machine can show hourly backups without filling your disk, and the tmutil commands behind the GUI."
+commands: ["tmutil"]
+tags: ["filesystem", "apfs", "backup"]
+related: ["apfs-internals", "rsync-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Time Machine looks like it backs up your entire Mac every hour, with no
+visible impact on free disk space — that's not a GUI illusion, it's a
+direct consequence of APFS **snapshots**, the same mechanism covered in
+[APFS internals](/guides/apfs-internals) applied at the scale of an entire
+volume.
+
+## Local snapshots — backups that live on your own disk
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Startup volume",
+        to: "Snapshot names",
+        signal: "List local snapshots",
+        description: "tmutil reports local snapshots associated with the selected volume.",
+      },
+      command: "tmutil listlocalsnapshots /",
+      output: "com.apple.TimeMachine.2026-12-11-090000.local\ncom.apple.TimeMachine.2026-12-11-100000.local\ncom.apple.TimeMachine.2026-12-11-110000.local",
+    },
+  ]}
+/>
+
+Even with **no Time Machine backup disk connected at all**, macOS
+automatically creates **local snapshots** of your boot volume roughly
+hourly — these aren't full copies of your disk; each one is an APFS
+snapshot, meaning it costs almost nothing to create and only starts
+consuming real disk space as files subsequently change underneath it
+(exactly the copy-on-write mechanism from the APFS internals guide, now
+applied to the whole volume instead of one file). This is what powers the
+"Browse other Time Machine disks..." style recovery of a file you deleted
+an hour ago, even without ever plugging in a backup drive.
+
+<Mermaid chart={`flowchart LR
+    s1["9:00 snapshot"] -->|only changed blocks since 9:00 are new| s2["10:00 snapshot"]
+    s2 -->|only changed blocks since 10:00 are new| s3["11:00 snapshot"]
+    s3 -->|live, still changing| now["Current volume state"]
+`} />
+
+## Thinning — why old local snapshots eventually disappear
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Retained snapshots",
+        to: "Space eligible for reclaim",
+        signal: "Request thinning",
+        description: "Deleting a snapshot frees only blocks no remaining snapshot or live file still references.",
+        kind: "change",
+      },
+      command: "tmutil thinlocalsnapshots / 10000000000 4", output: "Deleted: com.apple.TimeMachine.2026-12-10-090000.local" },
+  ]}
+/>
+
+<Pitfall>
+  Local snapshots are automatically **thinned** (deleted, oldest first)
+  whenever free disk space gets low — macOS treats them as expendable,
+  recoverable safety nets, not a real backup, which is the single most
+  important practical takeaway here: a local snapshot protects against
+  "I deleted this an hour ago by mistake," never against a failed drive,
+  theft, or any hardware problem, since it lives on the exact same disk
+  it's supposedly protecting. An actual Time Machine backup disk (or
+  off-site backup) is still required for real disaster recovery.
+</Pitfall>
+
+## When a real backup disk is attached
+
+With a dedicated Time Machine disk plugged in (or a network destination),
+the same snapshot mechanism is used to compute an efficient, incremental
+transfer: Time Machine diffs the current local snapshot against the last
+one it successfully copied to the backup disk, and only sends the blocks
+that changed — closely related in spirit to how
+[rsync](/guides/rsync-deep-dive) computes incremental transfers, though
+Time Machine's APFS-snapshot-based diffing is both deeper (file-system
+level, not just file-by-file) and specific to Apple's own backup format
+rather than a general-purpose tool.
+
+<Callout type="tip">
+  <code>tmutil</code> has a long list of other useful verbs beyond
+  snapshots: `tmutil status` shows whether a backup is currently running
+  and its progress, and `tmutil addexclusion <path>` excludes a specific
+  file or folder from backups entirely — the command-line equivalent of
+  Time Machine's own Preferences "Exclude" list, useful for scripting
+  exclusions across many machines at once.
+</Callout>

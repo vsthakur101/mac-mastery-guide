@@ -7,7 +7,7 @@ difficulty: "intermediate"
 summary: "What rwx, octal notation, chmod and chown actually change on disk."
 commands: ["chmod", "chown", "chgrp", "ls", "stat"]
 tags: ["permissions", "gui-vs-cli"]
-related: ["acls-on-macos", "extended-attributes-xattr"]
+related: ["acls-on-macos", "extended-attributes-xattr", "inodes-hard-links-symlinks"]
 macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
 lastVerified: "2026-12-10"
 status: "published"
@@ -51,6 +51,12 @@ the `chmod` command update:
   copyable
   steps={[
     {
+      flow: {
+        from: "Mode bits",
+        to: "ls -l",
+        signal: "Format as rwx groups",
+        description: "The listing spells out owner, group, and other bits in order.",
+      },
       command: "ls -l script.sh",
       output: "-rw-r--r--  1 alice  staff  220 Nov  3 10:02 script.sh",
     },
@@ -84,11 +90,31 @@ mode for a plain file.
   mode="autoplay"
   steps={[
     {
+      flow: {
+        from: "0644",
+        to: "rw-r--r--",
+        signal: "Read existing mode",
+        description: "The original mode allows only the owner to write.",
+      },
       command: "ls -l script.sh",
       output: "-rw-r--r--  1 alice  staff  220 Nov  3 10:02 script.sh",
     },
-    { command: "chmod 755 script.sh" },
     {
+      flow: {
+        from: "0644",
+        to: "rwxr-xr-x",
+        signal: "Set mode to 0755",
+        description: "Adds execute permission for all three classes and keeps write permission with the owner.",
+        kind: "change",
+      },
+      command: "chmod 755 script.sh" },
+    {
+      flow: {
+        from: "Updated metadata",
+        to: "ls -l",
+        signal: "Read mode again",
+        description: "The subsequent listing shows the file's new execute bits.",
+      },
       command: "ls -l script.sh",
       output: "-rwxr-xr-x  1 alice  staff  220 Nov  3 10:02 script.sh",
     },
@@ -127,9 +153,33 @@ Permission bits are checked against the file's owner and group — change
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "sudo chown bob script.sh" },
-    { command: "sudo chgrp staff script.sh" },
-    { command: "chown bob:staff script.sh" },
+    {
+      flow: {
+        from: "Owned by Alice",
+        to: "Owned by Bob",
+        signal: "Change owner",
+        description: "Changes the owner recorded in file metadata if authorized.",
+        kind: "change",
+      },
+      command: "sudo chown bob script.sh" },
+    {
+      flow: {
+        from: "Existing group",
+        to: "staff",
+        signal: "Change group",
+        description: "Changes the file's group without rewriting its contents.",
+        kind: "change",
+      },
+      command: "sudo chgrp staff script.sh" },
+    {
+      flow: {
+        from: "Owner and group",
+        to: "bob:staff",
+        signal: "Set both IDs",
+        description: "Requests both ownership changes in one call and requires the necessary privileges.",
+        kind: "change",
+      },
+      command: "chown bob:staff script.sh" },
   ]}
 />
 
@@ -147,6 +197,12 @@ numeric and symbolic mode, owner, group, and timestamps:
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "File metadata",
+        to: "Mode, owner, group, name",
+        signal: "Format selected fields",
+        description: "stat prints the fields in the order specified by the format string.",
+      },
       command: "stat -f '%Sp %Su %Sg %N' script.sh",
       output: "-rwxr-xr-x alice staff script.sh",
     },

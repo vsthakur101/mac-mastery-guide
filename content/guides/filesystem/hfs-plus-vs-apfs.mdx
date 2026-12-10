@@ -1,0 +1,107 @@
+---
+title: "HFS+ vs APFS: What Changed and Why"
+slug: "hfs-plus-vs-apfs"
+module: "filesystem"
+order: 14
+difficulty: "beginner"
+summary: "Journaling, case sensitivity, and crash protection — the practical differences between the two filesystems, and how to tell which one a disk is using."
+commands: ["diskutil"]
+tags: ["filesystem", "apfs"]
+related: ["apfs-internals", "inodes-hard-links-symlinks"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Apple shipped **APFS** as the default filesystem for all internal drives
+starting with High Sierra (2017) for SSDs, extending it to spinning hard
+drives and Fusion Drives the following year. It fully replaced **HFS+**
+(Hierarchical File System Plus), which had been the Mac default since 1998
+— you'll still run into HFS+ regularly on older external drives, some
+Time Machine backup disks, and macOS installers for very old systems.
+
+## Checking which one you're actually on
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Root volume",
+        to: "APFS",
+        signal: "Filter filesystem fields",
+        description: "diskutil reports the mounted root volume's filesystem information.",
+      },
+      command: "diskutil info / | grep 'File System'",
+      output: "File System Personality:  APFS",
+    },
+    {
+      flow: {
+        from: "Backup volume",
+        to: "HFS+",
+        signal: "Filter filesystem fields",
+        description: "The same query can report a different filesystem for another volume.",
+      },
+      command: "diskutil info /Volumes/OldBackupDrive | grep 'File System'",
+      output: "File System Personality:  Journaled HFS+",
+    },
+  ]}
+/>
+
+## What actually changed
+
+| | HFS+ | APFS |
+|---|---|---|
+| Designed for | Spinning hard drives (1998) | Flash/SSD storage (2017) |
+| Space allocation | Fixed-size partitions | Shared container pool across volumes |
+| Instant clones | No — every copy duplicates data | Yes — [copy-on-write clones](/guides/apfs-internals) |
+| Snapshots | No native support | Yes — the basis of local Time Machine |
+| Crash protection | Journaling (logs *metadata* changes) | Full copy-on-write (never overwrites live data in place) |
+| Case sensitivity | Case-insensitive by default | Case-insensitive by default, but a case-*sensitive* variant exists |
+| Native encryption | Bolted on (FileVault via CoreStorage) | Built into the filesystem itself, per-volume |
+| Timestamp precision | 1 second | Nanosecond |
+
+### Crash protection — a meaningful, not just cosmetic, difference
+
+HFS+'s **journaling** keeps a log of metadata operations so an interrupted
+write (a sudden power loss mid-save) can be replayed or rolled back
+cleanly on the next mount — it protects the filesystem's own bookkeeping,
+but a file being actively written to when the system crashes can still end
+up corrupted or truncated. APFS's copy-on-write design is stronger: since
+a file update never overwrites its existing on-disk blocks in place (it
+writes new blocks and atomically repoints the file's metadata to them once
+complete), an interrupted write simply leaves the *old* version of the
+file intact rather than a half-written one.
+
+### Case sensitivity — the one genuine gotcha
+
+<Pitfall>
+  Both filesystems are **case-insensitive but case-preserving** by
+  default: creating `Report.txt` and later asking for `report.txt` finds
+  the same file (even though Finder still *displays* the name with its
+  original capitalization) — this is almost always what users expect, but
+  trips up developers moving a project from a case-sensitive Linux server,
+  where <code>Report.txt</code> and <code>report.txt</code> are two
+  different files. A **case-sensitive APFS** variant exists and is what
+  Apple's own CI and some developer tooling deliberately use to catch this
+  class of bug early — check which variant a volume is with
+  `diskutil info <volume> | grep Case-sensitive`.
+</Pitfall>
+
+## Converting
+
+<Callout type="tip">
+  macOS automatically converts an eligible HFS+ boot drive to APFS during
+  a major OS upgrade (nothing to do manually) — it only stays HFS+ if the
+  drive doesn't support APFS (an ineligible old spinning-disk Fusion Drive
+  configuration, for instance) or isn't the boot volume at all. For an
+  external drive you control yourself, <CommandRef name="diskutil" /> has
+  an `apfs convert` verb, and Disk Utility's own "Erase" panel lets you
+  reformat deliberately — erasing is destructive, so back up first.
+</Callout>
+
+The next guide,
+[inodes, hard links, and symlinks](/guides/inodes-hard-links-symlinks),
+covers the lower-level data structure both filesystems are actually built
+out of — relevant to both HFS+ and APFS alike, since the inode model
+itself didn't change between them.

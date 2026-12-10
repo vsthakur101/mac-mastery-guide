@@ -1,0 +1,106 @@
+---
+title: "fsck_apfs, Disk Utility First Aid, and What Repairing a Disk Actually Does"
+slug: "fsck-and-first-aid"
+module: "filesystem"
+order: 21
+difficulty: "intermediate"
+summary: "What First Aid is actually checking, why it insists on unmounting a volume first, and how to run the same check from the command line."
+commands: ["fsck_apfs", "diskutil"]
+tags: ["filesystem", "apfs"]
+related: ["disk-utilities-deep-dive", "apfs-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Disk Utility's **First Aid** button runs a filesystem consistency check —
+not a disk *hardware* health check (that's a separate, much deeper concern
+covered by S.M.A.R.T. status, which First Aid doesn't actually test). What
+it verifies is that the filesystem's own bookkeeping — which blocks belong
+to which files, the metadata structures from
+[inodes, hard links, and symlinks](/guides/inodes-hard-links-symlinks) —
+is internally consistent.
+
+## What's actually being checked
+
+First Aid (and the command-line tool underneath it, `fsck_apfs`) verifies
+things like: every file's recorded size matches its actual data blocks,
+every directory's entries point at inodes that genuinely exist, the
+free-space bitmap doesn't claim a block is both free and in use
+simultaneously, and (for APFS specifically) that the container's and
+every volume's internal structures are self-consistent. None of this
+checks whether your *files' contents* are what you expect — a perfectly
+"healthy" filesystem can still contain a corrupted JPEG; First Aid only
+catches corruption in the filesystem's own structure.
+
+## Why it needs the volume unmounted
+
+<Pitfall>
+  Running a consistency check against a **live, mounted** volume is
+  fundamentally unsafe: the filesystem's structures can change out from
+  under the check mid-scan as normal reads and writes happen, producing
+  false positives or missing real problems. This is exactly why Disk
+  Utility can't run First Aid on your actual boot volume while you're
+  booted from it normally — it has to either use a special APFS snapshot-
+  based check that doesn't require a full unmount, or you boot into
+  **macOS Recovery** (restart holding Cmd-R, or for Apple Silicon, holding
+  the power button) first, which runs from a separate minimal system so
+  your main volume can be safely unmounted.
+</Pitfall>
+
+## Running the equivalent from the command line
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Mounted volume",
+        to: "Offline filesystem",
+        signal: "Unmount",
+        description: "Unmounting stops normal file access before the check.",
+        kind: "change",
+      },
+      command: "diskutil unmount /Volumes/ExternalDrive" },
+    {
+      flow: {
+        from: "Attached disk",
+        to: "disk4s2",
+        signal: "Read disk identifiers",
+        description: "The listing identifies the volume device to check.",
+      },
+      command: "diskutil list", output: "...   1:                APFS Volume ExternalDrive          disk4s2" },
+    {
+      flow: {
+        from: "APFS metadata",
+        to: "fsck_apfs report",
+        signal: "Run read-only checks",
+        description: "The checker inspects structural consistency without applying repairs in no-write mode.",
+      },
+      command: "fsck_apfs -n /dev/disk4s2",
+      output: "** Checking the container superblock.\n** Checking the space manager.\n** Checking the object map.\n** Checking the fsroot tree.\n** The volume /dev/disk4s2 appears to be OK.",
+    },
+  ]}
+/>
+
+<Explain of="fsck_apfs -n">
+  <Bit position="-n" value="dry run" meaning="check only — report problems without attempting to fix anything. Always start here." />
+  <Bit position="(no flag)" value="check + repair" meaning="omitting -n lets fsck_apfs actually fix problems it finds, in place." />
+</Explain>
+
+For an **external** drive, this is genuinely practical to run directly:
+unmount it (not eject — `fsck_apfs` needs the device node to still be
+attached, just not mounted), then point `fsck_apfs` at its actual device
+node (`/dev/disk4s2`, found via `diskutil list`). For your **boot** volume,
+Disk Utility's First Aid button in Recovery mode remains the simpler and
+safer path — it handles all the unmounting and device-node bookkeeping for
+you.
+
+<Callout type="tip">
+  "First Aid" is one unified GUI button, but underneath it runs different
+  tools depending on what's selected: `fsck_apfs` for an APFS volume,
+  `fsck_hfs` for an HFS+ one, and a separate container-level check for an
+  APFS container as a whole — picking the right command-line tool by hand
+  means first confirming which filesystem you're actually dealing with,
+  covered in [HFS+ vs APFS](/guides/hfs-plus-vs-apfs).
+</Callout>

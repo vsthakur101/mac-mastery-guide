@@ -1,0 +1,104 @@
+---
+title: "Finding and Navigating: find, mdfind, and locate"
+slug: "finding-and-navigating"
+module: "filesystem"
+order: 23
+difficulty: "intermediate"
+summary: "Three different tools for finding files, each searching a different thing — and why locate is mostly disabled by default on macOS."
+commands: ["find", "mdfind", "locate"]
+tags: ["filesystem", "search"]
+related: ["spotlight-mdfind-mdls", "text-processing-toolkit"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`find`, `mdfind`, and `locate` all answer "where is this file?" but by
+genuinely different means — picking the wrong one for the job is the
+usual reason one of them seems to "not work" when the problem is really
+just a mismatch between what you're searching and what that tool
+actually searches.
+
+## `find` — walks the real filesystem, right now
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "~/Projects tree",
+        to: "build.log",
+        signal: "Match name and age",
+        description: "find visits the live tree and emits paths satisfying both tests.",
+      },
+      command: "find ~/Projects -name '*.log' -mtime -1", output: "/Users/alice/Projects/app/build.log" },
+    {
+      flow: {
+        from: "Current tree",
+        to: "Empty directories",
+        signal: "Test directory and emptiness",
+        description: "A path is printed only if it is an empty directory.",
+      },
+      command: "find . -type d -empty", output: "./old-builds/cache" },
+  ]}
+/>
+
+`find` does a real, live directory walk starting from the path you give
+it — slower than an indexed search over a large tree, but always
+perfectly current (it sees a file created one second ago) and able to
+filter on almost anything: name pattern, type, modification time, size,
+permissions, even running an action (`-exec`) on every match.
+
+## `mdfind` — queries Spotlight's pre-built index
+
+Covered in full in
+[Spotlight metadata and mdfind/mdls](/guides/spotlight-mdfind-mdls) —
+the key difference from `find` is that `mdfind` doesn't walk anything at
+query time; it asks the Spotlight index, which is why it's near-instant
+across an entire drive but can occasionally miss a file created moments
+ago, before that file's been indexed, or a file on a volume with indexing
+disabled.
+
+## `locate` — mostly disabled, and worth knowing why
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "locate query",
+        to: "Database error",
+        signal: "Open name index",
+        description: "Without a built index, locate cannot return paths.",
+      },
+      command: "locate report.txt", output: "locate: database doesn't exist" },
+  ]}
+/>
+
+<Pitfall>
+  `locate` on macOS reads from a separate database
+  (`/var/db/locate.database`) built by a `launchd` job
+  (`com.apple.locate`) that's **disabled by default** — unlike Linux
+  distributions, where `updatedb` typically runs nightly via cron out of
+  the box. This is almost always the actual reason `locate` reports "no
+  database," not a broken installation. Building it yourself —
+  `sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.locate.plist`
+  — is possible, but given that Spotlight's `mdfind` already maintains a
+  continuously-updated index covering the same ground (and more), there's
+  rarely a real reason to bother maintaining a second one.
+</Pitfall>
+
+## Choosing between them
+
+<Explain of="which tool for which question">
+  <Bit position="find" value="live filesystem walk" meaning="use when you need up-to-the-second accuracy, or a filter mdfind can't express (empty directories, exact permission bits)." />
+  <Bit position="mdfind" value="indexed, instant" meaning="use for everyday 'where is this file' or content search across a large tree — fastest option when the index is current." />
+  <Bit position="locate" value="disabled by default" meaning="rarely worth enabling on macOS specifically, given mdfind already covers the same use case." />
+</Explain>
+
+<Callout type="tip">
+  `find` and `mdfind` combine well with the text-processing toolkit
+  covered next — piping `find`'s output into `xargs`, or `mdfind`'s into
+  `grep`, is a common and genuinely useful pattern once you need to act on
+  the matches, not just see them.
+</Callout>

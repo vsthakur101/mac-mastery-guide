@@ -1,0 +1,146 @@
+---
+title: "APFS Internals: Containers, Volumes, Snapshots, Clones"
+slug: "apfs-internals"
+module: "filesystem"
+order: 13
+difficulty: "intermediate"
+summary: "Why copying a huge file on APFS is instant, and what containers, volumes, snapshots, and clones actually are underneath that trick."
+commands: ["diskutil", "cp", "du"]
+tags: ["filesystem", "apfs"]
+related: ["hfs-plus-vs-apfs", "time-machine-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Every Mac since High Sierra (2017) formats its internal disk with **APFS**
+(Apple File System), replacing the decades-old HFS+. APFS isn't just HFS+
+with new features bolted on — its data structures are fundamentally
+different, which is exactly why some operations that used to take minutes
+now feel instant.
+
+## Containers and volumes — not what you'd guess from Disk Utility
+
+<Mermaid chart={`flowchart TB
+    disk["Physical disk / partition"]
+    container["APFS Container<br/>(one shared free-space pool)"]
+    v1["Volume: Macintosh HD<br/>(read-only, sealed system files)"]
+    v2["Volume: Macintosh HD - Data<br/>(your actual files, ~/)"]
+    v3["Volume: VM (swap)"]
+    v4["Volume: Preboot, Recovery, Update"]
+
+    disk --> container
+    container --> v1
+    container --> v2
+    container --> v3
+    container --> v4
+`} />
+
+An APFS **container** is the actual partition on disk; every **volume**
+inside it shares the *same* free space pool, rather than each volume
+getting a fixed, pre-allocated size the way HFS+ partitions did. This is
+why creating a new APFS volume is nearly instant and doesn't ask you how
+large to make it — it starts at zero and grows into the container's shared
+free space as needed, shrinking again when files are deleted.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "APFS container",
+        to: "diskutil report",
+        signal: "Read volume layout",
+        description: "Reports the physical store, shared space, and volumes inside the container.",
+      },
+      command: "diskutil apfs list",
+      output: "APFS Container (1 of 1): disk3\n|   Size: 1994 GB\n|   Volumes:\n|   +-< Volume disk3s1 Macintosh HD\n|   +-< Volume disk3s2 Macintosh HD - Data\n|   +-< Volume disk3s3 Preboot\n|   +-< Volume disk3s4 Recovery\n|   +-< Volume disk3s5 VM",
+    },
+  ]}
+/>
+
+This is also the direct explanation for the split you see in
+[where everything lives](/guides/where-everything-lives) between
+`/System` (the sealed, read-only `Macintosh HD` volume) and your actual
+user data (the separate `Macintosh HD - Data` volume, mounted so it
+*appears* merged into one filesystem via **firmlinks** — a mechanism
+distinct from either hard links or symlinks, specific to this exact
+two-volume split).
+
+## Clones — the instant-copy trick
+
+<FlowSteps steps={[
+  { from: "Original file only", to: "Two file records sharing extents", signal: "Clone file", description: "A successful clone creates an independent file record that initially references the original data extents.", kind: "change" },
+  { from: "Write to cloned file", to: "New blocks for the changed data", signal: "Copy on write", description: "APFS allocates storage for the changed data while the original file retains its previous references.", kind: "change" },
+  { from: "Unchanged extents", to: "Still shared by both files", signal: "Retain block references", description: "Extents untouched by the edit can stay shared, so a small write need not duplicate the entire file.", kind: "change" },
+]} />
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "File metadata",
+        to: "ls listing",
+        signal: "Read logical length",
+        description: "The reported size describes the file bytes, independent of physical block sharing.",
+      },
+      command: "ls -lh huge-video.mov", output: "-rw-r--r--  1 alice  staff   8.2G Dec 10 huge-video.mov" },
+    {
+      flow: {
+        from: "Original extents",
+        to: "Two file records",
+        signal: "Copy-on-write clone",
+        description: "A clone-capable copy initially shares extents; a later write allocates changed blocks.",
+        kind: "change",
+      },
+      command: "time cp huge-video.mov huge-video-copy.mov", output: "real\t0m0.014s" },
+    {
+      flow: {
+        from: "Volume allocator",
+        to: "df report",
+        signal: "Read free space",
+        description: "The free-space report reflects allocated storage rather than the sum of logical file sizes.",
+      },
+      command: "df -h . | tail -1", output: "/dev/disk3s2   994Gi   402Gi   ...   (unchanged)" },
+  ]}
+/>
+
+Copying an 8 GB file in 14 milliseconds isn't a trick of `cp` being fast —
+it's APFS **cloning**: `cp` (and Finder's own duplicate command) ask the
+filesystem to create a new file that shares the exact same on-disk data
+blocks as the original, recording only a new directory entry, not a new
+copy of the data itself. Disk usage doesn't go up because, for the moment,
+there genuinely is only one copy of the bytes.
+
+<Pitfall>
+  A clone only *looks* like two independent files — the moment either one
+  is modified, APFS's **copy-on-write** behavior kicks in: only the
+  specific blocks that changed get actually duplicated, the rest keep
+  being shared invisibly. This means disk usage for two clones slowly
+  diverges as you edit either copy, rather than jumping to double
+  immediately — `du` and Finder's "Get Info" both report each file's
+  *logical* size, not how much unique data it actually occupies, which can
+  make "why isn't my disk filling up the way I expected" a genuine point
+  of confusion.
+</Pitfall>
+
+<Callout type="tip">
+  Clones are why APFS Time Machine backups and the "Duplicate" menu item in
+  Finder both became dramatically cheaper after the HFS+-to-APFS switch —
+  the same copy-on-write mechanism that makes a manual <code>cp</code>
+  instant is what the whole backup strategy covered in the next few guides
+  is built on.
+</Callout>
+
+## Snapshots — a whole volume's clone, frozen in time
+
+A **snapshot** applies the same copy-on-write idea to an entire volume at
+once: an instantaneous, read-only record of every file's state at that
+moment, costing essentially nothing to create and growing in actual disk
+usage only as the live volume's files subsequently change underneath it.
+This is the exact mechanism behind both Time Machine's hourly local
+snapshots and `diskutil`'s ability to let you boot into "yesterday's"
+filesystem state — covered in full in
+[Time Machine internals](/guides/time-machine-internals), the guide this
+one sets up directly.

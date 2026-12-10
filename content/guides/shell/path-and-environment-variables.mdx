@@ -25,10 +25,23 @@ This guide explains why, and the actual fix.
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "Shell PATH",
+        to: "echo output",
+        signal: "Expand variable",
+        description: "The shell expands PATH into its colon-delimited directory list.",
+      },
       command: "echo $PATH",
       output: "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
     },
-    { command: "which python3", output: "/usr/bin/python3" },
+    {
+      flow: {
+        from: "python3",
+        to: "/usr/bin/python3",
+        signal: "Search PATH in order",
+        description: "The lookup stops at the first applicable executable on this PATH.",
+      },
+      command: "which python3", output: "/usr/bin/python3" },
   ]}
 />
 
@@ -41,7 +54,15 @@ because Homebrew's directory comes first in the list.
 
 <Terminal
   prompt="alice@macbook ~ %"
-  steps={[{ command: "export PATH=\"$HOME/bin:$PATH\"" }]}
+  steps={[{
+      flow: {
+        from: "Existing PATH",
+        to: "Home bin searched first",
+        signal: "Prepend home bin",
+        description: "The exported value changes lookup order and is inherited by future children of this shell.",
+        kind: "change",
+      },
+      command: "export PATH=\"$HOME/bin:$PATH\"" }]}
 />
 
 `export` is what makes a shell variable into an **environment variable** —
@@ -70,8 +91,23 @@ license key, an API endpoint override, a locale setting).
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "launchctl setenv MY_API_URL https://staging.example.internal" },
-    { command: "launchctl getenv MY_API_URL", output: "https://staging.example.internal" },
+    {
+      flow: {
+        from: "launchctl",
+        to: "MY_API_URL stored",
+        signal: "Set launchd environment",
+        description: "The variable becomes available to future launches in the launchd context addressed by the command.",
+        kind: "change",
+      },
+      command: "launchctl setenv MY_API_URL https://staging.example.internal" },
+    {
+      flow: {
+        from: "launchd context",
+        to: "launchctl getenv",
+        signal: "Read stored value",
+        description: "Queries launchd for the variable rather than reading the current shell's environment.",
+      },
+      command: "launchctl getenv MY_API_URL", output: "https://staging.example.internal" },
   ]}
 />
 
@@ -96,8 +132,21 @@ Processes module) rather than run by hand each time.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "env | grep MY_API_URL" },
     {
+      flow: {
+        from: "Current environment",
+        to: "MY_API_URL match",
+        signal: "Filter variables",
+        description: "env prints this process's inherited variables and grep selects matching lines.",
+      },
+      command: "env | grep MY_API_URL" },
+    {
+      flow: {
+        from: "PID 1234",
+        to: "Visible environment match",
+        signal: "Inspect and filter",
+        description: "If permitted, ps shows the target environment and the following commands isolate the matching field.",
+      },
       command: "ps eww -p 1234 | tr ' ' '\\n' | grep MY_API_URL",
       output: "MY_API_URL=https://staging.example.internal",
     },

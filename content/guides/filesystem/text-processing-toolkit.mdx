@@ -1,0 +1,221 @@
+---
+title: "Text Processing Toolkit: grep, sed, awk, cut, sort, uniq, xargs"
+slug: "text-processing-toolkit"
+module: "filesystem"
+order: 24
+difficulty: "intermediate"
+summary: "Pipeline patterns with before/after examples — the small Unix tools that, chained together, replace most one-off scripts."
+commands: ["grep", "sed", "awk", "cut", "sort", "uniq", "xargs"]
+tags: ["filesystem", "pipelines"]
+related: ["pipes-redirection-file-descriptors", "finding-and-navigating"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Each tool here does exactly one narrow thing well — the actual power comes
+from piping them together, building up a transformation one stage at a
+time (see [pipes and redirection](/guides/pipes-redirection-file-descriptors)
+for how the piping itself works). This guide is pattern-first: a real
+before/after for each tool, then a combined pipeline at the end.
+
+## `grep` — find lines matching a pattern
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "app.log",
+        to: "Numbered ERROR lines",
+        signal: "Filter lines and add numbers",
+        description: "grep opens the file, tests each line, and prefixes matches with line numbers.",
+      },
+      command: "grep -n 'ERROR' app.log", output: "42:2026-12-11 09:03 ERROR connection refused" },
+    {
+      flow: {
+        from: "src/ tree",
+        to: "Matching filenames",
+        signal: "Search recursively",
+        description: "grep prints the names of files containing a TODO match.",
+      },
+      command: "grep -rl 'TODO' src/", output: "src/auth.ts\nsrc/db/client.ts" },
+  ]}
+/>
+
+<Pitfall>
+  macOS ships BSD `grep`, which lacks some GNU-`grep`-only flags (notably
+  `-P`, Perl-compatible regex) that tutorials written for Linux assume.
+  Homebrew's `ggrep`, or installing **ripgrep** (`rg`) — a modern,
+  dramatically faster drop-in replacement with sane defaults and real
+  regex support — both sidestep this entirely; `rg` in particular is
+  worth reaching for by default over either `grep`.
+</Pitfall>
+
+## `sed` — find-and-replace, line by line
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "config.txt",
+        to: "Modified stdout",
+        signal: "Substitute matching text",
+        description: "sed prints each input line after the substitution without editing the source file.",
+      },
+      command: "sed 's/localhost/staging.internal/' config.txt" },
+    {
+      flow: {
+        from: "DEBUG=true",
+        to: "DEBUG=false",
+        signal: "Edit in place",
+        description: "The substitution is written back to .env with no backup suffix requested.",
+        kind: "change",
+      },
+      command: "sed -i '' 's/DEBUG=true/DEBUG=false/' .env" },
+  ]}
+/>
+
+<Pitfall>
+  macOS's BSD `sed -i` requires an explicit (even if empty) backup suffix
+  argument — `sed -i '' 's/.../.../' file` — while GNU `sed` on Linux
+  accepts `sed -i 's/.../.../' file` with no argument at all. Running the
+  Linux form on macOS either errors or (worse) silently treats the next
+  argument as the backup suffix, which is a genuinely common source of a
+  broken one-liner copied from the wrong platform's tutorial.
+</Pitfall>
+
+## `awk` — column-aware processing
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "ps output",
+        to: "PID and command fields",
+        signal: "Split on whitespace",
+        description: "awk prints fields 2 and 11 for each input row.",
+      },
+      command: "ps aux | awk '{print $2, $11}'", output: "1 /sbin/launchd\n412 /usr/libexec/WindowServer" },
+    {
+      flow: {
+        from: "sales.csv",
+        to: "Final total",
+        signal: "Sum field 3",
+        description: "awk adds the third field from each record and emits the sum in its END action.",
+      },
+      command: "awk -F, '{sum += $3} END {print sum}' sales.csv", output: "48213.50" },
+  ]}
+/>
+
+`awk` treats each line as a row split into fields (by whitespace by
+default, or `-F` for a custom delimiter like a CSV's comma) — the two
+examples above print specific columns from `ps aux`'s output, then sum an
+entire CSV column, both in one line each.
+
+## `cut` — a simpler column extractor
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{
+      flow: {
+        from: "Colon-delimited records",
+        to: "First three projected rows",
+        signal: "Select fields 1 and 3",
+        description: "cut keeps the requested fields and head limits the number of rows displayed.",
+      },
+      command: "cut -d: -f1,3 /etc/passwd | head -3", output: "nobody:-2\nroot:0\ndaemon:1" }]}
+/>
+
+`cut` is `awk`'s much simpler cousin — no arithmetic, no conditionals, just
+"extract these fields by this delimiter." Reach for `cut` when that's
+genuinely all you need; reach for `awk` the moment you need a condition or
+a computation.
+
+## `sort` and `uniq` — ordering and deduplication
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "passwd records",
+        to: "Lowest two UID rows",
+        signal: "Sort numeric UID",
+        description: "sort compares the third colon-delimited field numerically before head takes two rows.",
+      },
+      command: "sort -t: -k3 -n /etc/passwd | head -2", output: "nobody:*:-2:-2::0:0:...\nroot:*:0:0::0:0:..." },
+    {
+      flow: {
+        from: "access.log",
+        to: "Three most frequent lines",
+        signal: "Group, count, rank",
+        description: "The first sort brings identical lines together so uniq can count them before ranking.",
+      },
+      command: "sort access.log | uniq -c | sort -rn | head -3", output: "   812 GET /api/health\n   340 GET /\n    91 POST /api/login" },
+  ]}
+/>
+
+<Pitfall>
+  `uniq -c` only collapses **adjacent** duplicate lines — it has no idea
+  two identical lines exist if something else separates them. This is why
+  `sort | uniq -c` is a fixed idiom, not two independently useful steps in
+  either order: `sort` first guarantees every duplicate ends up adjacent,
+  which is what makes `uniq` actually work as "count occurrences" rather
+  than just "collapse consecutive repeats."
+</Pitfall>
+
+## `xargs` — turning output into arguments
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Newline-delimited names",
+        to: "rm argument list",
+        signal: "Split into arguments",
+        description: "Plain xargs also interprets whitespace and quotes, so paths can be split unintentionally.",
+      },
+      command: "find . -name '*.tmp' | xargs rm" },
+    {
+      flow: {
+        from: "NUL-delimited paths",
+        to: "rm argument list",
+        signal: "Preserve argument boundaries",
+        description: "Each NUL marks a complete path even when its name contains whitespace.",
+      },
+      command: "find . -name '*.tmp' -print0 | xargs -0 rm" },
+  ]}
+/>
+
+<Explain of="find ... | xargs rm vs find ... -print0 | xargs -0 rm">
+  <Bit position="plain" value="breaks on spaces" meaning="xargs splits its input on whitespace by default — a filename with a space in it gets split into two separate arguments." />
+  <Bit position="-print0 / -0" value="NUL-delimited" meaning="find -print0 separates filenames with a NUL byte instead of a newline; xargs -0 matches that — the only fully safe way to pipe arbitrary filenames." />
+</Explain>
+
+## Putting it together
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "GET log lines",
+        to: "Five most frequent paths",
+        signal: "Extract paths, count, rank",
+        description: "awk selects field seven, sort groups identical paths, uniq counts them, and the final sort ranks the totals.",
+      },
+      command: "grep -h 'GET' *.log | awk '{print $7}' | sort | uniq -c | sort -rn | head -5",
+      output: "   812 /api/health\n   340 /\n    91 /api/login\n    44 /favicon.ico\n    12 /robots.txt",
+    },
+  ]}
+/>
+
+This one line — "find every GET request across all log files, extract
+just the path, then rank the most-requested paths" — is exactly the kind
+of task this toolkit is for: each tool does one narrow job, and the pipe
+between them is the only "glue" needed, with no script file, no variables,
+and nothing to maintain afterward.

@@ -27,8 +27,22 @@ Apple) comes from this lineage.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "uname -a", output: "Darwin macbook.local 24.1.0 Darwin Kernel Version 24.1.0 ... RELEASE_ARM64_T6000 arm64" },
-    { command: "sw_vers", output: "ProductName:\t\tmacOS\nProductVersion:\t15.1\nBuildVersion:\t\t24B83" },
+    {
+      flow: {
+        from: "Running kernel",
+        to: "Darwin version",
+        signal: "Read system identifiers",
+        description: "uname prints the kernel-facing identity and architecture.",
+      },
+      command: "uname -a", output: "Darwin macbook.local 24.1.0 Darwin Kernel Version 24.1.0 ... RELEASE_ARM64_T6000 arm64" },
+    {
+      flow: {
+        from: "OS product metadata",
+        to: "macOS version",
+        signal: "Read version fields",
+        description: "sw_vers reports the user-facing product version and build.",
+      },
+      command: "sw_vers", output: "ProductName:\t\tmacOS\nProductVersion:\t15.1\nBuildVersion:\t\t24B83" },
   ]}
 />
 

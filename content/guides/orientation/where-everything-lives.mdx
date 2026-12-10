@@ -21,6 +21,13 @@ and whether you're allowed to touch it.
 
 ## The top level
 
+<FlowSteps steps={[
+  { from: "App for this user", to: "~/Library", signal: "Per-user data", description: "User-specific preferences and application support files live under that account's Library." },
+  { from: "System-wide app support", to: "/Library", signal: "Shared data", description: "Files installed for all users can live in the top-level Library." },
+  { from: "Apple system files", to: "/System/Library", signal: "System resources", description: "macOS supplies core frameworks and system resources here." },
+  { from: "External disk attached", to: "/Volumes/ExternalDrive", signal: "Filesystem mounted", description: "Once mounted, the external filesystem is reachable under its mount point.", kind: "change" },
+]} />
+
 <FileTreeAnimated
   root="/"
   tree={[

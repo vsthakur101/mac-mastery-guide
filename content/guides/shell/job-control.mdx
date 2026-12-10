@@ -23,8 +23,23 @@ happens to a job when the terminal itself closes.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "sleep 300 &", output: "[1] 48213" },
-    { command: "jobs", output: "[1]  + running    sleep 300" },
+    {
+      flow: {
+        from: "Shell",
+        to: "Running job %1",
+        signal: "Start job in background",
+        description: "The shell records the job and returns the prompt without waiting.",
+        kind: "change",
+      },
+      command: "sleep 300 &", output: "[1] 48213" },
+    {
+      flow: {
+        from: "Job table",
+        to: "jobs output",
+        signal: "Read job status",
+        description: "The shell reports its tracked background and stopped jobs.",
+      },
+      command: "jobs", output: "[1]  + running    sleep 300" },
   ]}
 />
 
@@ -44,10 +59,42 @@ prompt:
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "sleep 300" },
-    { command: "^Z", output: "[1]  + suspended    sleep 300" },
-    { command: "bg", output: "[1]  + continued    sleep 300" },
-    { command: "fg", output: "sleep 300" },
+    {
+      flow: {
+        from: "Shell prompt",
+        to: "sleep owns foreground",
+        signal: "Start foreground job",
+        description: "The process group receives the foreground terminal assignment while the shell waits.",
+        kind: "change",
+      },
+      command: "sleep 300" },
+    {
+      flow: {
+        from: "Foreground job",
+        to: "Stopped job",
+        signal: "Receive SIGTSTP",
+        description: "The terminal's suspend key signals the foreground process group and the shell regains control.",
+        kind: "change",
+      },
+      command: "^Z", output: "[1]  + suspended    sleep 300" },
+    {
+      flow: {
+        from: "Stopped job",
+        to: "Running job",
+        signal: "Resume in background",
+        description: "The shell sends SIGCONT while retaining the foreground terminal assignment.",
+        kind: "change",
+      },
+      command: "bg", output: "[1]  + continued    sleep 300" },
+    {
+      flow: {
+        from: "Background job",
+        to: "Foreground job",
+        signal: "Bring to foreground",
+        description: "The shell gives the job's process group the terminal and waits for it.",
+        kind: "change",
+      },
+      command: "fg", output: "sleep 300" },
   ]}
 />
 
@@ -70,8 +117,24 @@ you don't specify one — `fg %2` targets job number 2 explicitly.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "nohup long-running-task.sh &", output: "[1] 48300" },
-    { command: "disown %1" },
+    {
+      flow: {
+        from: "Default SIGHUP handling",
+        to: "SIGHUP ignored",
+        signal: "Start through nohup",
+        description: "nohup starts the command with hangup ignored; the shell's ampersand backgrounds it.",
+        kind: "change",
+      },
+      command: "nohup long-running-task.sh &", output: "[1] 48300" },
+    {
+      flow: {
+        from: "Tracked job",
+        to: "Job removed from table",
+        signal: "Disown job",
+        description: "zsh removes the job from its tracking table while the process continues.",
+        kind: "change",
+      },
+      command: "disown %1" },
   ]}
 />
 
@@ -95,7 +158,14 @@ to genuinely detach and forget about.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "kill -l", output: "1) SIGHUP\t2) SIGINT\t3) SIGQUIT\t9) SIGKILL\t15) SIGTERM" },
+    {
+      flow: {
+        from: "Signal table",
+        to: "kill -l output",
+        signal: "Print signal names",
+        description: "This form lists supported signal names without sending one.",
+      },
+      command: "kill -l", output: "1) SIGHUP\t2) SIGINT\t3) SIGQUIT\t9) SIGKILL\t15) SIGTERM" },
   ]}
 />
 

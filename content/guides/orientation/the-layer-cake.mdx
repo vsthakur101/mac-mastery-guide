@@ -20,6 +20,13 @@ book assumes you have.
 
 ## The stack
 
+<FlowSteps steps={[
+  { from: "AppKit app", to: "AppKit", signal: "Open a document", description: "A document-based app asks its application framework to coordinate opening a file." },
+  { from: "AppKit", to: "Foundation", signal: "Load document data", description: "For a typical local file, app or framework code uses Foundation file APIs to request its bytes." },
+  { from: "User-space libraries", to: "XNU", signal: "File I/O system calls", description: "The kernel resolves the path, checks access, and obtains the data through its filesystem layer." },
+  { from: "XNU", to: "App process", signal: "Return file bytes", description: "The read returns to user space, where the app interprets the document and presents it." },
+]} />
+
 <Mermaid chart={`flowchart BT
     k["Kernel: XNU<br/>(Mach microkernel + BSD kernel layer)"]
     darwin["Darwin<br/>XNU + BSD userland tools, I/O Kit drivers, launchd"]

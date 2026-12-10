@@ -35,13 +35,14 @@ added:
 - **Print stylesheet** — guide pages print cleanly: chrome and action buttons hidden, colors forced to light mode regardless of the active theme.
 - **A real bug fix**: `npm run sync-content` used to wipe and reinsert every guide with fresh ids on each run, which broke (or outright failed, via a `FOREIGN KEY` error) any existing bookmark/progress data. It now upserts by natural key (slug/name) so ids stay stable — see `docs/04-DATA-MODEL.md`.
 
-4 real guides exist (`file-permissions-deep-dive`, `acls-on-macos`,
-`extended-attributes-xattr`, `zsh-vs-bash`) to exercise all of the above.
+**Phase 5 (content authoring) is underway.** Module 0 (Orientation) and
+Module 1 (The Shell & Terminal) are now complete — 15 guides total, up from
+4. That's the roadmap's first content milestone; ~67 guides remain across
+Modules 2–9 (see [docs/02-CONTENT-OUTLINE.md](docs/02-CONTENT-OUTLINE.md)).
+
 Visit `/dev/components` (not in the nav) to see every MDX component with
 sample data. After editing content, resync with:
 
 ```bash
 npm run sync-content
 ```
-
-See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for Phase 5 (content authoring at scale — the remaining ~78 guides) next.

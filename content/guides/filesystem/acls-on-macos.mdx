@@ -28,6 +28,12 @@ Plain `ls -l` hides ACLs entirely. Add `-e` to reveal them:
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "report.pdf",
+        to: "Mode and ACL",
+        signal: "ls -le",
+        description: "Lists basic permissions and each ordered ACL entry.",
+      },
       command: "ls -le report.pdf",
       output:
         "-rw-r--r--@ 1 alice  staff  48213 Nov 12 09:14 report.pdf\n 0: group:everyone deny delete",
@@ -50,9 +56,21 @@ a given index), or `=a` (replace all entries):
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "No Bob entry",
+        to: "Bob: read, write",
+        signal: "+ Add allow rule",
+        description: "Adds an ACL entry without changing the POSIX mode bits.",
+      },
       command: 'chmod +a "bob allow read,write" report.pdf',
     },
     {
+      flow: {
+        from: "File ACL",
+        to: "Entry 0",
+        signal: "ls -le",
+        description: "The listing shows the new access rule after the mode line.",
+      },
       command: "ls -le report.pdf",
       output:
         "-rw-r--r--+ 1 alice  staff  48213 Nov 12 09:14 report.pdf\n 0: user:bob allow read,write",
@@ -76,7 +94,15 @@ always wins over a later `allow` — order matters.
 
 <Terminal
   prompt="alice@macbook ~ %"
-  steps={[{ command: "chmod -a# 0 report.pdf" }]}
+  steps={[{
+      flow: {
+        from: "Entry 0 present",
+        to: "Remaining ACL",
+        signal: "Remove entry 0",
+        description: "Removes the indexed entry and leaves any other rules in place.",
+        kind: "change",
+      },
+      command: "chmod -a# 0 report.pdf" }]}
 />
 
 `-a#` removes the entry at a specific index (here, entry `0`) rather than

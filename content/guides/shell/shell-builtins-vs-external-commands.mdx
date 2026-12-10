@@ -40,9 +40,29 @@ reading it.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "type cd", output: "cd is a shell builtin" },
-    { command: "type ls", output: "ls is /bin/ls" },
     {
+      flow: {
+        from: "cd",
+        to: "Builtin",
+        signal: "Inspect shell resolution",
+        description: "type identifies cd as code that runs inside the shell.",
+      },
+      command: "type cd", output: "cd is a shell builtin" },
+    {
+      flow: {
+        from: "ls",
+        to: "/bin/ls",
+        signal: "Inspect shell resolution",
+        description: "type reports the executable path in this example.",
+      },
+      command: "type ls", output: "ls is /bin/ls" },
+    {
+      flow: {
+        from: "python3",
+        to: "Resolved definition",
+        signal: "Inspect shell resolution",
+        description: "type shows how the current shell resolves the name with its current definitions and PATH.",
+      },
       command: "type python3",
       output: "python3 is /opt/homebrew/bin/python3",
     },
@@ -56,8 +76,22 @@ than just a yes/no answer.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "which cd" },
-    { command: "command -v cd", output: "cd" },
+    {
+      flow: {
+        from: "cd",
+        to: "Active which behavior",
+        signal: "Ask which",
+        description: "The result depends on whether which is a shell builtin or an external path search.",
+      },
+      command: "which cd" },
+    {
+      flow: {
+        from: "cd",
+        to: "cd",
+        signal: "Ask the shell",
+        description: "command -v reports the name that the current shell would use.",
+      },
+      command: "command -v cd", output: "cd" },
   ]}
 />
 
@@ -78,7 +112,15 @@ checking external commands.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "command cd /tmp" },
+    {
+      flow: {
+        from: "Current working directory",
+        to: "/tmp",
+        signal: "Invoke builtin cd",
+        description: "command bypasses a shell function with that name so the builtin can update this shell's directory.",
+        kind: "change",
+      },
+      command: "command cd /tmp" },
   ]}
 />
 

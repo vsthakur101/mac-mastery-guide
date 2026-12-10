@@ -1,0 +1,151 @@
+---
+title: "Inodes, Hard Links vs Symlinks, and What stat Actually Shows You"
+slug: "inodes-hard-links-symlinks"
+module: "filesystem"
+order: 15
+difficulty: "intermediate"
+summary: "A filename is just a pointer to the real thing — the inode. What that means for ln vs ln -s, and how to read stat's output."
+commands: ["ln", "stat", "ls"]
+tags: ["filesystem"]
+related: ["hfs-plus-vs-apfs", "file-permissions-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A filename isn't the file. Every file on a Unix filesystem (HFS+ and APFS
+both included) is actually stored as an **inode** — a data structure
+holding the file's metadata (permissions, owner, size, timestamps, and the
+location of its actual data blocks) but notably **not** its name. A
+directory is just a list mapping names to inode numbers; this single fact
+is the key to understanding hard links, symlinks, and a handful of
+behaviors that otherwise look like magic.
+
+## Seeing the inode number directly
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "report.txt",
+        to: "Inode number",
+        signal: "Look up directory entry",
+        description: "The name resolves to an inode number displayed by ls.",
+      },
+      command: "ls -i report.txt", output: "8603428 report.txt" },
+  ]}
+/>
+
+<Mermaid chart={`flowchart LR
+    d1["Directory entry:<br/>&quot;report.txt&quot;"] --> inode["Inode 8603428<br/>(permissions, owner, size,<br/>pointers to data blocks)"]
+    d2["Directory entry:<br/>&quot;final-report.txt&quot;"] --> inode
+    data["Actual file data on disk"]
+    inode --> data
+`} />
+
+## Hard links — a second name for the same inode
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "One filename",
+        to: "Two names, one inode",
+        signal: "Add hard link",
+        description: "The destination entry points to the same inode as the source.",
+        kind: "change",
+      },
+      command: "ln report.txt final-report.txt" },
+    {
+      flow: {
+        from: "Two names",
+        to: "One inode number",
+        signal: "Resolve both lookups",
+        description: "Both directory entries report the same inode identifier.",
+      },
+      command: "ls -i report.txt final-report.txt", output: "8603428 report.txt\n8603428 final-report.txt" },
+    {
+      flow: {
+        from: "Shared inode",
+        to: "2",
+        signal: "Read hard-link count",
+        description: "stat reads the link count from the inode metadata.",
+      },
+      command: "stat -f '%l' report.txt", output: "2" },
+  ]}
+/>
+
+`ln` (no flag) creates a **hard link**: a second directory entry pointing
+at the exact same inode, not a copy. Both names are now fully equivalent —
+there's no "original" and "link" anymore, just two paths to one file.
+`stat -f '%l'` shows the **link count** (2 here), which is how the
+filesystem knows a file's data can finally be deleted only once its link
+count drops to zero — this is the real mechanism behind `rm` "deleting" a
+file: it just removes one directory entry and decrements the count.
+
+<Pitfall>
+  Hard links have two hard limits worth knowing before reaching for them:
+  they can't cross filesystem/volume boundaries (a hard link has to point
+  at an inode on the *same* volume), and on macOS/APFS they can't target a
+  directory at all — only `ln -s` (symlinks) can link to directories.
+</Pitfall>
+
+## Symlinks — a file whose content is a path
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      flow: {
+        from: "Target path",
+        to: "shortcut.txt",
+        signal: "Store path in symlink",
+        description: "Creates a separate directory entry whose symlink data names the target.",
+        kind: "change",
+      },
+      command: "ln -s /Users/alice/Projects/active-report.txt shortcut.txt" },
+    {
+      flow: {
+        from: "shortcut.txt",
+        to: "Stored target path",
+        signal: "Inspect the link itself",
+        description: "ls displays the path stored in the symlink.",
+      },
+      command: "ls -l shortcut.txt", output: "lrwxr-xr-x  1 alice  staff  38 Dec 11 shortcut.txt -> /Users/alice/Projects/active-report.txt" },
+    {
+      flow: {
+        from: "shortcut.txt",
+        to: "Target file bytes",
+        signal: "Resolve target and open",
+        description: "The kernel follows the stored path before cat reads the resulting file.",
+      },
+      command: "cat shortcut.txt", output: "(contents of active-report.txt)" },
+  ]}
+/>
+
+A **symlink** (`ln -s`) is a genuinely different kind of file — its own
+inode, whose entire content is just the text of a path. The leading `l` in
+`ls -l`'s output (`lrwxr-xr-x`) marks it as a symlink; the `-> ` arrow
+shows what it points at. Unlike a hard link, a symlink can point to a
+directory, cross volumes freely, and can even point at a path that doesn't
+exist yet (or anymore) — which is exactly why a **broken symlink** is
+possible at all, while a dangling hard link fundamentally isn't.
+
+<Explain of="stat -f '%Sp %l %u %g %z %N' report.txt">
+  <Bit position="%Sp" value="-rw-r--r--" meaning="the permission string — see the permissions deep dive guide for exactly what each bit means." />
+  <Bit position="%l" value="2" meaning="the hard link count — how many directory entries point at this same inode." />
+  <Bit position="%u / %g" value="501 / 20" meaning="the numeric owner user ID and group ID." />
+  <Bit position="%z" value="4096" meaning="size in bytes." />
+  <Bit position="%N" value="report.txt" meaning="the filename stat was given — not stored in the inode itself." />
+</Explain>
+
+<Callout type="tip">
+  `stat`'s output format differs between macOS's BSD-derived `stat` and
+  Linux's GNU `stat` — the <code>-f '...'</code> format-string flag shown
+  here is the BSD syntax; GNU `stat` uses <code>--format='...'</code>
+  instead. Copying a `stat` one-liner from a Linux tutorial without
+  translating this is a common source of "command not found"-adjacent
+  confusion on a Mac.
+</Callout>

@@ -22,11 +22,11 @@ command even starts.
 
 ## The three standard descriptors
 
-<Mermaid chart={`flowchart LR
-    kb["Keyboard"] -->|fd 0: stdin| proc["Your process"]
-    proc -->|"fd 1: stdout"| term1["Terminal"]
-    proc -->|"fd 2: stderr"| term2["Terminal"]
-`} />
+<FlowSteps steps={[
+  { from: "Keyboard", to: "Your process", signal: "fd 0 · stdin", description: "The process reads keyboard input through file descriptor 0." },
+  { from: "Your process", to: "Terminal", signal: "fd 1 · stdout", description: "Normal output goes to the terminal through file descriptor 1." },
+  { from: "Your process", to: "Terminal", signal: "fd 2 · stderr", description: "Diagnostics go to the terminal through their own descriptor, fd 2." },
+]} />
 
 - **fd 0, stdin** — where a program reads its input from (the keyboard, by
   default).
@@ -44,10 +44,38 @@ redirecting one but not the other.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "echo hello > out.txt" },
-    { command: "cat out.txt", output: "hello" },
-    { command: "echo world >> out.txt" },
-    { command: "cat out.txt", output: "hello\nworld" },
+    {
+      flow: {
+        from: "echo stdout",
+        to: "out.txt",
+        signal: "Write with truncation",
+        description: "The shell opens the destination for overwrite before echo writes hello.",
+      },
+      command: "echo hello > out.txt" },
+    {
+      flow: {
+        from: "out.txt",
+        to: "Terminal",
+        signal: "Read file bytes",
+        description: "cat reads the file and writes hello to stdout.",
+      },
+      command: "cat out.txt", output: "hello" },
+    {
+      flow: {
+        from: "echo stdout",
+        to: "out.txt",
+        signal: "Append bytes",
+        description: "The shell opens the destination for append so world follows the existing line.",
+      },
+      command: "echo world >> out.txt" },
+    {
+      flow: {
+        from: "out.txt",
+        to: "Terminal",
+        signal: "Read both lines",
+        description: "cat streams the complete file to the terminal.",
+      },
+      command: "cat out.txt", output: "hello\nworld" },
   ]}
 />
 
@@ -62,7 +90,15 @@ screen."
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "some-command > out.txt 2>&1" },
+    {
+      flow: {
+        from: "stderr destination",
+        to: "out.txt",
+        signal: "Duplicate redirected stdout",
+        description: "The shell redirects descriptor 1 to the file, then duplicates that destination onto descriptor 2.",
+        kind: "change",
+      },
+      command: "some-command > out.txt 2>&1" },
   ]}
 />
 
@@ -86,7 +122,14 @@ screen."
 
 <Terminal
   prompt="alice@macbook ~ %"
-  steps={[{ command: "noisy-command > /dev/null 2>&1" }]}
+  steps={[{
+      flow: {
+        from: "stdout and stderr",
+        to: "/dev/null",
+        signal: "Discard bytes",
+        description: "Both descriptors point at the null device, which accepts writes and discards them.",
+      },
+      command: "noisy-command > /dev/null 2>&1" }]}
 />
 
 `/dev/null` is a special file that silently discards anything written to
@@ -98,7 +141,14 @@ than redirecting to a real file you'd then have to clean up.
 
 <Terminal
   prompt="alice@macbook ~ %"
-  steps={[{ command: "some-command < input.txt" }]}
+  steps={[{
+      flow: {
+        from: "input.txt",
+        to: "Command stdin",
+        signal: "Connect to fd 0",
+        description: "The shell opens the file and connects it to the command's input descriptor.",
+      },
+      command: "some-command < input.txt" }]}
 />
 
 `<` redirects stdin — less common interactively than `>`, but exactly what
@@ -107,15 +157,23 @@ filename argument.
 
 ## Pipes: wiring one process's stdout to another's stdin
 
-<Mermaid chart={`flowchart LR
-    a["ps aux"] -->|stdout → stdin| b["grep Finder"]
-    b -->|stdout → stdin| c["wc -l"]
-`} />
+<FlowSteps steps={[
+  { from: "ps aux", to: "grep Finder", signal: "Process listing", description: "The first pipe carries the listing from ps stdout to grep stdin as ps writes it." },
+  { from: "grep Finder", to: "wc -l", signal: "Matching lines", description: "The second pipe carries lines containing Finder from grep stdout to wc stdin." },
+  { from: "wc -l", to: "Terminal", signal: "Line count", description: "When the second pipe reaches end-of-file, wc prints the total to the terminal." },
+]} />
 
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "ps aux | grep Finder | wc -l", output: "2" },
+    {
+      flow: {
+        from: "ps stdout",
+        to: "Terminal",
+        signal: "Filter and count",
+        description: "grep passes matching lines into wc, which prints a count after reaching end-of-file.",
+      },
+      command: "ps aux | grep Finder | wc -l", output: "2" },
   ]}
 />
 
@@ -132,6 +190,12 @@ finish first.
   prompt="alice@macbook ~ %"
   steps={[
     {
+      flow: {
+        from: "Build stdout",
+        to: "Terminal and build.log",
+        signal: "Copy through tee",
+        description: "tee writes each input chunk to stdout and the log file.",
+      },
       command: "some-build-command | tee build.log",
       output: "...build output streams to the terminal AND build.log...",
     },

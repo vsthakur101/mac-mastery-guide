@@ -23,8 +23,22 @@ mattered more than most shell swaps do.
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "echo $SHELL", output: "/bin/zsh" },
-    { command: "echo $0", output: "-zsh" },
+    {
+      flow: {
+        from: "Login shell setting",
+        to: "/bin/zsh",
+        signal: "Expand SHELL",
+        description: "The inherited variable usually names the configured login shell.",
+      },
+      command: "echo $SHELL", output: "/bin/zsh" },
+    {
+      flow: {
+        from: "Current shell invocation",
+        to: "-zsh",
+        signal: "Expand argument zero",
+        description: "The leading dash indicates a login-shell invocation in this example.",
+      },
+      command: "echo $0", output: "-zsh" },
   ]}
 />
 
@@ -72,7 +86,15 @@ lineage. The differences that actually bite people:
 <Terminal
   prompt="alice@macbook ~ %"
   steps={[
-    { command: "chsh -s /bin/bash" },
+    {
+      flow: {
+        from: "Default login shell",
+        to: "/bin/bash",
+        signal: "Update account setting",
+        description: "The running session continues as it was; future logins use the new shell if the change succeeds.",
+        kind: "change",
+      },
+      command: "chsh -s /bin/bash" },
   ]}
 />
 

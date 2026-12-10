@@ -22,6 +22,12 @@ layer of features the shell itself knows nothing about.
 
 ## What a terminal emulator actually does
 
+<FlowSteps steps={[
+  { from: "Keyboard", to: "Terminal emulator", signal: "Key event", description: "The terminal app receives the keystroke and encodes it as terminal input." },
+  { from: "Terminal emulator", to: "Shell or foreground program", signal: "Input through the PTY", description: "The emulator writes input to the pseudoterminal master. The process reads from the other end." },
+  { from: "Shell or foreground program", to: "Terminal emulator", signal: "Output through the PTY", description: "The program writes output, which the emulator reads and renders as text or interprets as terminal control sequences." },
+]} />
+
 A terminal emulator's job is narrow: display text, interpret a standard
 set of escape codes that programs use to move the cursor and set colors,
 and forward your keystrokes to the shell process running inside it. Every
@@ -71,7 +77,14 @@ because that feature isn't using your shell's `PATH` at all.
 
 <Terminal
   prompt="alice@macbook ~ %"
-  steps={[{ command: "echo $TERM", output: "xterm-256color" }]}
+  steps={[{
+      flow: {
+        from: "Terminal emulator",
+        to: "TERM=xterm-256color",
+        signal: "Set environment at startup",
+        description: "The shell inherits the advertised terminal type and expands it for echo.",
+      },
+      command: "echo $TERM", output: "xterm-256color" }]}
 />
 
 `$TERM` tells programs what terminal capabilities to assume (how many

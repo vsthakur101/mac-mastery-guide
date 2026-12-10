@@ -7,6 +7,7 @@ import { Explain, Bit } from "./explain";
 import { CommandRef } from "./command-ref";
 import { PermissionBits } from "./permission-bits";
 import { FileTreeAnimated } from "./file-tree-animated";
+import { FlowSteps } from "./flow-steps";
 
 // Velite compiles each guide's MDX body to a "function-body" JS string
 // (the `code` field from `s.mdx()`). Running it ourselves, rather than
@@ -29,6 +30,7 @@ const sharedComponents: MDXComponentMap = {
   CommandRef,
   PermissionBits,
   FileTreeAnimated,
+  FlowSteps,
 };
 
 function useMDXComponent(code: string): ComponentType<{ components?: MDXComponentMap }> {
