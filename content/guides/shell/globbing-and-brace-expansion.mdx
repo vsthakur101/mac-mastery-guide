@@ -43,10 +43,10 @@ literal string `*.txt`, shows the shell already did the expansion before
 <Pitfall>
   An empty directory, or a pattern matching nothing, behaves differently
   across shells by default. bash passes the literal, unexpanded pattern
-  through (so <code>rm *.txt</code> in an empty directory tries to delete
-  a file literally named <code>*.txt</code>, usually failing harmlessly
-  with "no such file"). zsh's default is stricter: <code>no matches
-  found</code>, an error, rather than silently passing the pattern through
+  through (so `rm *.txt` in an empty directory tries to delete
+  a file literally named `*.txt`, usually failing harmlessly
+  with "no such file"). zsh's default is stricter: `no matches
+  found`, an error, rather than silently passing the pattern through
   — generally safer, but it's a real behavior difference worth knowing
   about if you're porting a bash script.
 </Pitfall>

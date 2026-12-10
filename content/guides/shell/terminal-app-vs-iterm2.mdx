@@ -1,0 +1,93 @@
+---
+title: "Terminal.app vs iTerm2 vs Editor-Integrated Terminals"
+slug: "terminal-app-vs-iterm2"
+module: "shell"
+order: 12
+difficulty: "beginner"
+summary: "What's actually different between macOS's built-in Terminal, iTerm2, and the terminal panel inside VS Code or other editors — and what isn't."
+commands: ["zsh", "tmux"]
+tags: ["shell", "gui-vs-cli"]
+related: ["zsh-vs-bash", "dotfile-load-order"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A genuinely common point of confusion: is the shell different in iTerm2
+versus Terminal.app? The short answer is no — they all run the exact same
+zsh (or bash, or whatever shell you've configured), reading the exact same
+dotfiles in the exact same order. What differs is purely the **terminal
+emulator** wrapped around that shell: the window, the rendering, and a
+layer of features the shell itself knows nothing about.
+
+## What a terminal emulator actually does
+
+A terminal emulator's job is narrow: display text, interpret a standard
+set of escape codes that programs use to move the cursor and set colors,
+and forward your keystrokes to the shell process running inside it. Every
+app on this list does this core job correctly — the differences are
+entirely in the features layered around that job.
+
+| | Terminal.app | iTerm2 | Editor-integrated (VS Code, etc.) |
+|---|---|---|---|
+| Built-in / free | Ships with macOS | Free, third-party | Ships with the editor |
+| Split panes | Yes (Shift-Cmd-D) | Yes, more flexible | Yes |
+| Session restore | Basic | Detailed, per-window | Tied to the editor window |
+| Native tmux integration | No | Yes (`tmux -CC`) | No |
+| Search/scrollback tools | Basic | Extensive | Basic |
+| GPU-accelerated rendering | No | Yes | Depends on editor |
+| Scriptable via AppleScript | Yes | Yes, more hooks | No |
+
+## What genuinely doesn't change between them
+
+<Callout type="tip">
+  Your dotfiles, your `PATH`, your aliases, and every guide in this
+  book's shell module behave <strong>identically</strong> regardless of
+  which terminal emulator you're typing into — all of it is shell
+  behavior, not terminal-emulator behavior. If something works
+  differently between Terminal.app and iTerm2, the actual cause is almost
+  always a per-app setting (a different default shell, a different
+  `$TERM` value, a font rendering difference) rather than the shell
+  itself behaving differently.
+</Callout>
+
+## Where it actually matters: editor-integrated terminals
+
+The one place this distinction has real consequences is the terminal panel
+built into editors like VS Code or JetBrains IDEs. These panels run a real
+shell (same dotfiles, same `PATH` logic from
+[the dotfile load order guide](/guides/dotfile-load-order)) — but the
+*editor itself*, when you click its "Run" button or a debug launch
+configuration, usually does **not** go through that shell at all. It
+spawns the process directly (or through a minimal shell invocation that may
+skip your interactive dotfiles), which is precisely the same class of bug
+covered in
+[PATH and environment variables](/guides/path-and-environment-variables):
+a tool installed via Homebrew works fine in the integrated terminal but
+"command not found" when run through the editor's own run/debug feature,
+because that feature isn't using your shell's `PATH` at all.
+
+## `$TERM` and why some keyboard shortcuts don't work everywhere
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{ command: "echo $TERM", output: "xterm-256color" }]}
+/>
+
+`$TERM` tells programs what terminal capabilities to assume (how many
+colors, which escape sequences are understood). Terminal.app, iTerm2, and
+most editor terminals all set a reasonably standard value by default, which
+is why most tools behave consistently — but a mismatched or unusual
+`$TERM` value is the real explanation on the rare occasion a tool's colors
+or key bindings behave oddly in one terminal and not another.
+
+## `tmux` — one layer further, genuinely different
+
+Unlike the apps above, `tmux` is a **terminal multiplexer** that runs
+*inside* whichever terminal emulator you launch it from, maintaining its
+own sessions, panes, and windows independent of the terminal app itself —
+a `tmux` session survives closing the terminal window entirely (reattach
+with `tmux attach`), which none of Terminal.app's, iTerm2's, or an editor's
+own native split panes can do on their own. iTerm2's `tmux -CC` mode is a
+genuine hybrid: a real `tmux` session underneath, rendered using iTerm2's
+native tabs and panes instead of `tmux`'s own text-based UI.

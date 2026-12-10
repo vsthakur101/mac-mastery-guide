@@ -7,7 +7,7 @@ difficulty: "beginner"
 summary: "Why macOS switched its default shell from bash to zsh, and what that actually changes for scripts and dotfiles."
 commands: ["zsh", "bash", "chsh", "echo"]
 tags: ["shell", "gui-vs-cli"]
-related: []
+related: ["dotfile-load-order", "terminal-app-vs-iterm2"]
 macosVersions: ["Catalina", "Sonoma", "Sequoia", "Tahoe"]
 lastVerified: "2026-12-10"
 status: "published"
@@ -61,8 +61,9 @@ lineage. The differences that actually bite people:
   coming from bash, Python, or JavaScript.
 - **Dotfiles are different files.** zsh reads `.zshrc`/`.zprofile`/`.zshenv`
   instead of bash's `.bashrc`/`.bash_profile` — a `.bashrc` full of aliases
-  and `PATH` tweaks simply isn't read by zsh at all. (The full load-order
-  guide for both shells covers this in detail.)
+  and `PATH` tweaks simply isn't read by zsh at all. The
+  [dotfile load order](/guides/dotfile-load-order) guide covers the exact
+  sequence for both shells in detail.
 - **Prompt customization syntax differs** — `PS1` tricks for bash don't
   directly translate to zsh's prompt theming (`PROMPT`, `precmd`, etc.).
 
