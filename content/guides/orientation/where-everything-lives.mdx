@@ -1,0 +1,145 @@
+---
+title: "Where Everything Lives: The Top-Level Filesystem Map"
+slug: "where-everything-lives"
+module: "orientation"
+order: 3
+difficulty: "beginner"
+summary: "What / , /System, /Library, /usr, /private, /Applications, and ~/Library are each actually for — and why /usr/bin and /usr/local/bin are different."
+commands: ["ls", "find"]
+tags: ["filesystem"]
+related: ["the-layer-cake", "apple-silicon-vs-intel"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS's top-level directories look like a standard Unix filesystem layout
+at a glance, but there's an Apple-specific logic layered on top that trips
+up a lot of people coming from Linux, or from an older Mac OS X tutorial.
+This guide is the map — every top-level directory, what actually owns it,
+and whether you're allowed to touch it.
+
+## The top level
+
+<FileTreeAnimated
+  root="/"
+  tree={[
+    { name: "System", type: "dir", children: [
+      { name: "Library", type: "dir" },
+      { name: "Applications", type: "dir" },
+      { name: "Volumes", type: "dir" },
+    ]},
+    { name: "Library", type: "dir", children: [
+      { name: "LaunchDaemons", type: "dir" },
+      { name: "Preferences", type: "dir" },
+      { name: "Application Support", type: "dir" },
+    ]},
+    { name: "Applications", type: "dir" },
+    { name: "usr", type: "dir", children: [
+      { name: "bin", type: "dir" },
+      { name: "lib", type: "dir" },
+      { name: "local", type: "dir", children: [
+        { name: "bin", type: "dir" },
+      ]},
+    ]},
+    { name: "private", type: "dir", children: [
+      { name: "etc", type: "dir" },
+      { name: "tmp", type: "dir" },
+      { name: "var", type: "dir" },
+    ]},
+    { name: "Volumes", type: "dir" },
+    { name: "Users", type: "dir", children: [
+      { name: "alice", type: "dir", children: [
+        { name: "Library", type: "dir" },
+        { name: "Desktop", type: "dir" },
+      ]},
+    ]},
+  ]}
+  highlight={["usr/local/bin"]}
+  expandedByDefault={["usr", "private", "Users"]}
+/>
+
+### `/System` — Apple's, not yours
+
+Since Catalina (10.15), `/System` lives on a separate, **read-only** APFS
+volume (the "Signed System Volume") that's cryptographically sealed — not
+just protected by permissions, but mounted in a way that makes modifying it
+without disabling System Integrity Protection effectively impossible. This
+is where macOS itself lives: the kernel, system frameworks, and
+`/System/Applications` (Finder, Safari, Mail, and the rest of Apple's
+bundled apps, moved here from `/Applications` in Catalina specifically to
+make this separation clean).
+
+### `/Library` vs `~/Library` — system-wide vs per-user
+
+Both are named identically and both hold the same *kind* of thing —
+preferences, application support files, launch agents — but at different
+scope. `/Library` is system-wide (affects every user on the Mac, requires
+admin privileges to modify); `~/Library` is yours alone. This is why
+"delete the app's preferences to fix it" instructions sometimes point at
+`~/Library/Preferences` and sometimes at `/Library/Preferences` depending
+on whether the setting is per-user or system-wide.
+
+<Callout type="tip">
+  `~/Library` is hidden in Finder by default (unlike `/Library`, which
+  isn't) — Apple decided regular users rarely need to browse it directly.
+  Hold **Option** while opening Finder's **Go** menu to reveal it, or
+  `chflags nohidden ~/Library` from Terminal to unhide it permanently.
+</Callout>
+
+### `/Applications` vs `/System/Applications`
+
+`/Applications` is where apps *you* install go (anything from the App
+Store, a downloaded `.dmg`, Homebrew casks); `/System/Applications` is
+Apple's own bundled apps, sealed inside the System Volume alongside
+`/System` itself. You can't accidentally drag Safari out of
+`/System/Applications` the way you might move a third-party app around.
+
+### `/usr/bin` vs `/usr/local/bin` — the question everyone asks
+
+<Pitfall>
+  `/usr/bin` holds Apple-provided, BSD-derived command-line tools (`ls`,
+  `grep`, the system Python/Ruby if present) — part of `/System`'s sealed
+  volume, not something you install into or modify. `/usr/local/bin` is
+  the conventional place **third-party** tools install themselves —
+  Homebrew's default prefix (`/opt/homebrew` on Apple Silicon,
+  `/usr/local` on Intel Macs) symlinks its installed binaries here. When
+  `which some-tool` shows `/usr/local/bin` or `/opt/homebrew/bin`, that's a
+  tool you (or a package manager) installed; `/usr/bin` means it shipped
+  with macOS.
+</Pitfall>
+
+### `/private` — not actually hidden, just named oddly
+
+`/etc`, `/tmp`, and `/var` all look like they live at the root level, but
+they're actually symlinks into `/private/etc`, `/private/tmp`, and
+`/private/var` — a historical BSD convention Apple kept. `/private/var` in
+particular holds a lot of genuinely important stuff: logs
+(`/private/var/log`), and — confusingly — `/private/var/folders`, which is
+where a lot of temporary and cache data macOS manages on your behalf
+actually lives (what `getconf DARWIN_USER_TEMP_DIR` points you at, rather
+than the `/tmp` you might expect from other Unix systems).
+
+### `/Volumes` — every mounted disk, including this one
+
+Every mounted volume shows up here, including your main startup disk
+itself (under a name like `/Volumes/Macintosh HD`, even though you also
+reach it as `/`) — relevant the moment you start writing scripts that need
+to handle "what if this script runs from an external drive" correctly.
+
+## Quick reference
+
+| Path | Owned by | Read-only? |
+|---|---|---|
+| `/System` | Apple | Yes (sealed volume) |
+| `/Library` | Apple + admin-installed software | No (needs admin) |
+| `~/Library` | You | No |
+| `/usr/bin`, `/bin` | Apple | Yes (sealed volume) |
+| `/usr/local/bin`, `/opt/homebrew` | You, via package managers | No |
+| `/Applications` | You | No |
+| `/System/Applications` | Apple | Yes (sealed volume) |
+| `/private/var`, `/private/etc` | System + apps | Mostly no |
+
+[File permissions](/guides/file-permissions-deep-dive) covers *who* can
+read or write any given path in detail; this guide is about *which* path
+is the right one to look in.

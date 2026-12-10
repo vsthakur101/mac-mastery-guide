@@ -1,0 +1,125 @@
+---
+title: "Apple Silicon vs Intel: What Actually Changed"
+slug: "apple-silicon-vs-intel"
+module: "orientation"
+order: 4
+difficulty: "beginner"
+summary: "Rosetta 2, the Secure Enclave, unified memory, and the kernel differences that actually matter — for anyone following along on either architecture."
+commands: ["uname", "arch", "sysctl", "codesign"]
+tags: ["architecture", "security"]
+related: ["nextstep-to-darwin", "the-layer-cake"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Apple's 2020 transition from Intel x86-64 chips to its own ARM64-based
+Apple Silicon (M1 and later) is the biggest architectural shift macOS has
+been through since Mac OS X itself — bigger, in practical terms, than the
+earlier PowerPC-to-Intel transition. This guide covers what changed under
+the hood, since several things in this book behave differently (or don't
+exist at all) depending on which kind of Mac you're following along on.
+
+## Telling them apart, and running both kinds of binary
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "uname -m", output: "arm64" },
+    { command: "arch", output: "arm64" },
+    { command: "sysctl -n machdep.cpu.brand_string", output: "Apple M3 Pro" },
+  ]}
+/>
+
+On an Intel Mac, the same commands report `x86_64` instead. Binaries built
+for Apple Silicon are `arm64`; older ones are `x86_64`; many Apple-shipped
+and well-maintained third-party binaries are **universal** (a "fat binary"
+containing both architectures in one file, chosen automatically at launch)
+— you can check which a specific binary actually contains with `file` or
+`lipo -info`.
+
+## Rosetta 2 — running old software on new hardware
+
+**Rosetta 2** is Apple's binary translator: it transparently converts
+`x86_64` instructions to `arm64` the first time you run an Intel-only app
+on Apple Silicon (caching the translated result so later launches are
+faster). It's not installed by default — macOS prompts you to install it
+automatically the first time it's needed, or you can do it ahead of time:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{ command: "softwareupdate --install-rosetta --agree-to-license" }]}
+/>
+
+<Callout type="tip">
+  You can force an already-universal app (or a shell) to run under its
+  Intel slice deliberately, which is occasionally useful for compatibility
+  testing: <code>arch -x86_64 zsh</code> starts an Intel-emulated shell —
+  run <code>arch</code> inside it and it'll report <code>i386</code>
+  (Rosetta's reporting quirk, not a bug), confirming the emulation is
+  active.
+</Callout>
+
+<Pitfall>
+  Rosetta translates user-space `x86_64` binaries — it does **not** let you
+  load `x86_64` kernel extensions on Apple Silicon, since kernel extensions
+  run in a privilege context Rosetta doesn't touch. Old kernel-level
+  drivers (some VPN clients, older virtualization tools, certain security
+  software) genuinely don't work on Apple Silicon until their vendor ships
+  a native version or replaces the kext with a user-space System Extension.
+</Pitfall>
+
+## Unified memory — no more separate VRAM
+
+Intel Macs with discrete GPUs had separate system RAM and graphics memory
+(VRAM), requiring data to be copied between them for the GPU to use it.
+Apple Silicon's **unified memory architecture** puts CPU and GPU on the
+same physical memory pool, addressable by both without copying — part of
+why these chips do well on video/graphics workloads relative to their power
+draw, and part of why "how much VRAM does this Mac have" stopped being a
+meaningful question to ask about Apple Silicon Macs.
+
+## The Secure Enclave — a computer inside your computer
+
+Both current Intel Macs (via the T2 chip) and all Apple Silicon Macs
+include a **Secure Enclave**: a physically separate, independent processor
+with its own secure boot process and its own encrypted memory, used for
+Touch ID matching, storing encryption keys, and the earliest stages of
+verifying that the OS itself hasn't been tampered with. Your Touch ID
+fingerprint data never leaves the Secure Enclave, is never readable by the
+main CPU, and isn't ever sent to Apple — the comparison happens entirely
+inside that separate chip.
+
+## Kernel and boot differences that matter practically
+
+- **Boot process**: Apple Silicon Macs boot through Apple's own secure boot
+  chain (verifying each stage cryptographically) rather than EFI/BIOS, which
+  changes how you get into recovery mode, reset NVRAM (mostly unnecessary
+  now), or boot from an external disk (now requires explicitly reducing
+  security settings in Startup Security Utility).
+- **Virtualization**: Apple Silicon's hypervisor framework only runs
+  `arm64` guest operating systems natively — you can't run an `x86_64`
+  Linux or Windows VM at native speed the way you could on an Intel Mac;
+  tools like UTM or Parallels either run `arm64` guests or emulate `x86_64`
+  guests at a real performance cost.
+- **Code signing is stricter by default**: Apple Silicon requires at least
+  ad-hoc code signing for an app to run at all (even unsigned, locally-built
+  binaries get an automatic ad-hoc signature), which is why
+  `codesign -dv some-binary` always shows *something* on Apple Silicon even
+  for software you just compiled yourself, unlike the historically looser
+  Intel default.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "codesign -dv ./my-compiled-tool",
+      output: "Signature=adhoc",
+    },
+  ]}
+/>
+
+Security, code signing, and Gatekeeper get their own dedicated guides in
+the Security module — this is just the architecture-level reason those
+topics behave slightly differently depending on which kind of Mac you're
+on.

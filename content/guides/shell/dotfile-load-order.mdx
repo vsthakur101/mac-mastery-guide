@@ -1,0 +1,121 @@
+---
+title: "The Dotfile Load Order"
+slug: "dotfile-load-order"
+module: "shell"
+order: 6
+difficulty: "intermediate"
+summary: "The exact sequence zsh (and bash) read their startup files in — .zshenv, .zprofile, .zshrc, .zlogin — and why putting something in the wrong one causes mysterious bugs."
+commands: ["zsh", "bash", "echo"]
+tags: ["shell"]
+related: ["zsh-vs-bash", "path-and-environment-variables"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+"Why does this work in Terminal but not when I run it from a script?" and
+"why did adding this line to my dotfiles not do anything?" both usually
+trace back to the same root cause: zsh reads *several* different startup
+files, in a specific order, and which ones run depends on how the shell was
+started — interactively, as a login shell, or neither.
+
+## The sequence
+
+<Mermaid chart={`sequenceDiagram
+    participant Shell as New zsh process
+    participant zshenv as .zshenv
+    participant zprofile as .zprofile
+    participant zshrc as .zshrc
+    participant zlogin as .zlogin
+
+    Shell->>zshenv: Always, every time
+    alt Login shell
+        Shell->>zprofile: Once, before .zshrc
+    end
+    alt Interactive shell
+        Shell->>zshrc: Every interactive shell
+    end
+    alt Login shell
+        Shell->>zlogin: After .zshrc
+    end
+`} />
+
+Two independent questions decide which files run: **is this a login
+shell?** (the first process when you log in, or anything started with
+`zsh -l` / `bash -l`) and **is this an interactive shell?** (one attached to
+a terminal where you can type commands, versus a script running
+non-interactively). A new Terminal.app window is typically both login
+*and* interactive; a script run via `./script.sh` is neither.
+
+### `.zshenv` — always, no exceptions
+
+Read for **every** zsh invocation — login or not, interactive or not,
+including non-interactive scripts and subshells. This makes it the right
+place for things that must be set universally (like `PATH` additions a
+script might depend on), and the *wrong* place for anything slow or
+interactive-only (a long `oh-my-zsh` setup, prompt customization) — doing
+that here measurably slows down every single script that invokes zsh at
+all.
+
+### `.zprofile` — once, at login, before `.zshrc`
+
+Read once for login shells, before `.zshrc`. The conventional place for
+environment variables and `PATH` setup that should happen once per login
+session rather than once per Terminal tab — Homebrew's own installer, for
+instance, appends its `PATH` setup to `.zprofile` specifically for this
+reason.
+
+### `.zshrc` — every interactive shell
+
+Read for every *interactive* shell, login or not — this is the one almost
+everyone actually edits, since it's where aliases, prompt customization,
+and interactive-only behavior belong. Opening 10 Terminal tabs reads
+`.zshrc` 10 times, which is exactly the point: each tab is its own
+independent interactive session.
+
+### `.zlogin` — rare in practice
+
+Read once for login shells, *after* `.zshrc`. Rarely used directly; exists
+mostly for things that genuinely need to run after the interactive setup
+in `.zshrc` has already happened.
+
+<Callout type="tip">
+  bash has the equivalent idea with different filenames:
+  <code>.bash_profile</code> for login shells, <code>.bashrc</code> for
+  interactive non-login shells — and no exact equivalent to
+  <code>.zshenv</code>'s "always" behavior, which is one of the things that
+  changed in the <a href="/guides/zsh-vs-bash">zsh vs bash switch</a>.
+</Callout>
+
+## Where this actually bites people
+
+<Pitfall>
+  The most common real symptom: a tool installed via Homebrew (or `nvm`,
+  `pyenv`, etc.) adds itself to `PATH` in `.zshrc`, works fine in every
+  Terminal tab — and then isn't found when that same tool is invoked from
+  a cron job, a `launchd` agent, an IDE's "run" button, or a shell script
+  with a `#!/bin/zsh` shebang that isn't run interactively. None of those
+  contexts are interactive shells, so `.zshrc` never runs. The fix is
+  almost always moving the `PATH` addition to `.zshenv` (or `.zprofile` if
+  it only needs to apply to interactive login sessions) instead.
+</Pitfall>
+
+## Checking what's actually running, in order
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: 'echo \'echo "zshenv ran"\' >> ~/.zshenv',
+    },
+    {
+      command: 'echo \'echo "zshrc ran"\' >> ~/.zshrc',
+    },
+    { command: "zsh -i -c exit", output: "zshenv ran\nzshrc ran" },
+  ]}
+/>
+
+`zsh -i -c exit` starts an interactive (but non-login) shell, runs `exit`,
+and quits — enough to show `.zshenv` and `.zshrc` both firing while
+`.zprofile`/`.zlogin` (login-only) don't, confirming the model above
+against your actual configuration rather than just trusting this guide.

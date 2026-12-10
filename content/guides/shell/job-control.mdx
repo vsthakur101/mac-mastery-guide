@@ -1,0 +1,119 @@
+---
+title: "Job Control: &, fg, bg, jobs, nohup, disown, and Signals"
+slug: "job-control"
+module: "shell"
+order: 9
+difficulty: "intermediate"
+summary: "Running things in the background, bringing them back, detaching them from the terminal, and the difference between SIGTERM and SIGKILL."
+commands: ["jobs", "fg", "bg", "nohup", "disown", "kill"]
+tags: ["shell"]
+related: ["shell-builtins-vs-external-commands", "pipes-redirection-file-descriptors"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Every command you run from an interactive shell is a **job** — job control
+is the set of shell features for managing several of them at once in a
+single terminal: pausing, backgrounding, resuming, and deciding what
+happens to a job when the terminal itself closes.
+
+## Backgrounding with `&`, and the job table
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sleep 300 &", output: "[1] 48213" },
+    { command: "jobs", output: "[1]  + running    sleep 300" },
+  ]}
+/>
+
+A trailing `&` starts a command in the **background** — the shell doesn't
+wait for it, and immediately prints a job number (`[1]`) and the process ID
+(`48213`) so you can refer back to it. `jobs` lists everything currently
+backgrounded or suspended in *this specific shell session* — job numbers
+are local to the shell that started them, unlike process IDs, which are
+global to the whole system.
+
+## Suspending, and moving between foreground and background
+
+Pressing **Ctrl-Z** while a command is running in the **foreground**
+suspends it (pauses it, doesn't kill it) and hands control back to the
+prompt:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sleep 300" },
+    { command: "^Z", output: "[1]  + suspended    sleep 300" },
+    { command: "bg", output: "[1]  + continued    sleep 300" },
+    { command: "fg", output: "sleep 300" },
+  ]}
+/>
+
+`bg` resumes a suspended job in the background (it keeps running, but you
+get your prompt back); `fg` brings a background or suspended job back to
+the foreground, reconnecting it to your keyboard input and making the
+shell wait for it again. Both default to the most recently affected job if
+you don't specify one — `fg %2` targets job number 2 explicitly.
+
+## Surviving the terminal closing
+
+<Pitfall>
+  A plain backgrounded job (<code>&</code> alone) still receives
+  <code>SIGHUP</code> ("hangup") and is killed the moment its terminal
+  closes — by default, nothing you background survives you closing the
+  window, which surprises people running a long job over SSH who then
+  disconnect.
+</Pitfall>
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "nohup long-running-task.sh &", output: "[1] 48300" },
+    { command: "disown %1" },
+  ]}
+/>
+
+`nohup` runs a command immune to the hangup signal specifically, so closing
+the terminal doesn't kill it (output redirects to `nohup.out` by default
+unless you redirect it yourself). `disown` goes a step further: it removes
+a job from the shell's job table entirely, so the shell doesn't even try to
+signal it on exit — the two are often used together for something you want
+to genuinely detach and forget about.
+
+<Callout type="tip">
+  For anything long-running and important, a proper <code>launchd</code>
+  agent (covered in the Processes module) is almost always the better tool
+  than <code>nohup</code> — it survives reboots, restarts automatically if
+  the process crashes, and doesn't depend on a terminal session existing in
+  the first place.
+</Callout>
+
+## Signals: how processes are actually told to stop
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "kill -l", output: "1) SIGHUP\t2) SIGINT\t3) SIGQUIT\t9) SIGKILL\t15) SIGTERM" },
+  ]}
+/>
+
+`kill`, despite the name, sends a **signal** to a process — which signal
+decides what actually happens, and `kill` without a number defaults to
+`SIGTERM`, not an instant kill.
+
+<Explain of="kill vs kill -9">
+  <Bit position="kill (SIGTERM)" value="15" meaning="a polite request to terminate — the process can catch this signal and clean up (close files, finish a write, save state) before exiting." />
+  <Bit position="kill -9 (SIGKILL)" value="9" meaning="not a request — the kernel terminates the process immediately with no chance to clean up. Use it only when SIGTERM didn't work." />
+  <Bit position="Ctrl-C (SIGINT)" value="2" meaning="what your terminal sends when you press Ctrl-C on a foreground job — also catchable/ignorable, same spirit as SIGTERM." />
+</Explain>
+
+<Pitfall>
+  Reaching straight for <code>kill -9</code> is a common reflex, but it
+  skips every cleanup handler the target process has — a database or
+  editor killed with <code>-9</code> mid-write can leave genuinely
+  corrupted state behind in a way a plain <code>SIGTERM</code> wouldn't.
+  Try <code>kill</code> (SIGTERM) first and reach for <code>-9</code> only
+  once it's clear the process isn't responding to it.
+</Pitfall>

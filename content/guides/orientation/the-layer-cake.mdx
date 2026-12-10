@@ -1,0 +1,108 @@
+---
+title: "The Layer Cake: Mach, BSD, Darwin, XNU, Core OS, Frameworks, Aqua"
+slug: "the-layer-cake"
+module: "orientation"
+order: 2
+difficulty: "beginner"
+summary: "A precise map of every layer between the kernel and the app you're clicking on, and what each one is actually responsible for."
+commands: ["kextstat", "launchctl"]
+tags: ["architecture"]
+related: ["nextstep-to-darwin", "where-everything-lives"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+[The previous guide](/guides/nextstep-to-darwin) covered *where* macOS came
+from. This one covers *what's actually running*, layer by layer, from the
+kernel up to the app in front of you — the map every later guide in this
+book assumes you have.
+
+## The stack
+
+<Mermaid chart={`flowchart BT
+    k["Kernel: XNU<br/>(Mach microkernel + BSD kernel layer)"]
+    darwin["Darwin<br/>XNU + BSD userland tools, I/O Kit drivers, launchd"]
+    coreos["Core OS layer<br/>libSystem, Core Foundation, IOKit, Security.framework"]
+    media["Core Services / Media layers<br/>CFNetwork, Core Data, Core Graphics, Core Audio"]
+    appkit["Application frameworks<br/>AppKit (Mac), UIKit (Catalyst), SwiftUI"]
+    aqua["Aqua<br/>WindowServer, Dock, Finder, the UI you see"]
+
+    k --> darwin --> coreos --> media --> appkit --> aqua
+`} />
+
+Each layer exists to hide the complexity of the one below it from the one
+above it — standard operating-system design, but worth being explicit
+about, since macOS documentation refers to these layers constantly without
+always explaining them:
+
+### Kernel — XNU
+
+The hybrid Mach + BSD kernel from [the previous guide](/guides/nextstep-to-darwin).
+Everything above this layer is, technically, "userland" — even deeply
+system-level things like WindowServer are ordinary processes from the
+kernel's point of view, just ones that happen to run with special
+entitlements and start very early.
+
+### Darwin
+
+The complete open-source core: XNU plus the BSD-derived command-line tools
+(`ls`, `grep`, `ps`, and the rest of what lives in `/bin` and `/usr/bin`),
+**I/O Kit** (the driver framework — what loads kernel extensions for
+hardware), and **launchd** (process ID 1, the first thing the kernel
+starts, responsible for booting every other system service and — as a
+launchd user — your own background jobs; it gets its own guide in the
+Processes module).
+
+### Core OS
+
+The lowest layer Apple actually documents for developers: **libSystem**
+(the C standard library plus the syscall interface — literally how every
+program on your Mac talks to the kernel), **Core Foundation** (the C-level
+data types — strings, arrays, dictionaries — most of the OS is built on),
+**IOKit** (the user-space half of the driver story), and
+**Security.framework** (Keychain, code signing, cryptography — foundational
+enough that almost everything above depends on it).
+
+### Core Services / Media layers
+
+Where most of what makes an app an app lives: networking (`CFNetwork`,
+`URLSession`), persistence (`Core Data`), rendering (`Core Graphics`,
+`Core Animation`, `Metal`), and media (`Core Audio`, `AVFoundation`). An app
+developer spends most of their time against this layer and the one above
+it, rarely touching Core OS or Darwin directly.
+
+### Application frameworks
+
+**AppKit** is the original Mac app framework, descended directly from
+NeXTSTEP's Objective-C UI toolkit — still what most mature Mac apps
+(Finder, Xcode, Terminal) are built on. **SwiftUI** is Apple's newer,
+declarative framework, increasingly used for new apps and available
+cross-platform (iOS, iPadOS, watchOS share concepts here even though the
+kernel layers below differ per platform).
+
+### Aqua
+
+The visual layer you actually interact with: **WindowServer** (the process
+that owns the screen and composites every app's windows together — if it
+crashes, you get kicked to the login screen), the Dock, Finder, Mission
+Control, and all the chrome.
+
+## Where this map is useful
+
+<Callout type="tip">
+  When something goes wrong, this stack tells you roughly where to look:
+  kernel panics and driver issues live at the Darwin/kernel layer;
+  "this app is misbehaving" is almost always an application-framework or
+  Core Services issue; "the whole UI froze" often points at WindowServer.
+  Activity Monitor's process list is itself just another Aqua-layer app
+  showing you what's running at every layer below it.
+</Callout>
+
+A few concrete anchors, so this isn't just abstract: `launchctl` (covered
+in its own guide) talks to launchd, at the Darwin layer. `kextstat` lists
+loaded kernel extensions — the I/O Kit layer, one step above the kernel
+itself. And [where everything lives](/guides/where-everything-lives), the
+next guide, turns this same layered model into an actual filesystem map —
+which directories correspond to which layer, and why `/System` is
+off-limits in ways `/usr/local` isn't.

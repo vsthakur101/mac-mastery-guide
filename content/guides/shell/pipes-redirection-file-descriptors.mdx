@@ -1,0 +1,143 @@
+---
+title: "Pipes, Redirection, and File Descriptors"
+slug: "pipes-redirection-file-descriptors"
+module: "shell"
+order: 10
+difficulty: "intermediate"
+summary: "What >, >>, 2>&1, /dev/null, and tee actually do to a process's file descriptors, with a data-flow diagram."
+commands: ["echo", "tee", "cat"]
+tags: ["shell"]
+related: ["job-control", "globbing-and-brace-expansion"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Every process starts with three open **file descriptors** — numbered
+handles the kernel uses to track open files (or file-like things, since a
+terminal, a pipe, and a network socket are all "files" from the kernel's
+point of view). Redirection and pipes are both just ways of telling the
+shell to wire these up to something other than the terminal before your
+command even starts.
+
+## The three standard descriptors
+
+<Mermaid chart={`flowchart LR
+    kb["Keyboard"] -->|fd 0: stdin| proc["Your process"]
+    proc -->|"fd 1: stdout"| term1["Terminal"]
+    proc -->|"fd 2: stderr"| term2["Terminal"]
+`} />
+
+- **fd 0, stdin** — where a program reads its input from (the keyboard, by
+  default).
+- **fd 1, stdout** — where normal output goes.
+- **fd 2, stderr** — a *separate* channel for error/diagnostic messages,
+  deliberately kept apart from stdout so error text doesn't get mixed into
+  data you're trying to process.
+
+Both stdout and stderr go to your terminal by default, which is why you
+normally don't notice they're different streams at all — until you start
+redirecting one but not the other.
+
+## Redirecting output
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "echo hello > out.txt" },
+    { command: "cat out.txt", output: "hello" },
+    { command: "echo world >> out.txt" },
+    { command: "cat out.txt", output: "hello\nworld" },
+  ]}
+/>
+
+`>` redirects stdout to a file, **overwriting** it; `>>` **appends**
+instead. Both only touch fd 1 — if the command also writes to stderr,
+that output still goes to your terminal, which is often the actual cause
+of "I redirected the output to a file but I'm still seeing stuff on
+screen."
+
+## Merging stderr into stdout
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "some-command > out.txt 2>&1" },
+  ]}
+/>
+
+<Explain of="2>&1">
+  <Bit position="2>" value="redirect fd 2" meaning="take stderr (fd 2)..." />
+  <Bit position="&1" value="to fd 1's target" meaning="...and send it wherever fd 1 (stdout) is currently pointed — not to a file literally named 1." />
+</Explain>
+
+<Pitfall>
+  Order matters: <code>command &gt; out.txt 2&gt;&amp;1</code> and
+  <code>command 2&gt;&amp;1 &gt; out.txt</code> do different things. The
+  first redirects stdout to the file, *then* points stderr at wherever
+  stdout now goes (the file) — both end up in <code>out.txt</code>. The
+  second points stderr at the terminal (where stdout was pointing
+  <em>at that moment</em>), *then* redirects stdout to the file — stderr
+  stays on screen, stdout goes to the file. Redirections apply left to
+  right, each against the current state, not the final one.
+</Pitfall>
+
+## Discarding output entirely
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{ command: "noisy-command > /dev/null 2>&1" }]}
+/>
+
+`/dev/null` is a special file that silently discards anything written to
+it and returns end-of-file immediately to anything reading from it — the
+standard way to say "I genuinely don't want this output anywhere," rather
+than redirecting to a real file you'd then have to clean up.
+
+## Reading from a file instead of the keyboard
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{ command: "some-command < input.txt" }]}
+/>
+
+`<` redirects stdin — less common interactively than `>`, but exactly what
+you reach for when a program reads input from stdin rather than taking a
+filename argument.
+
+## Pipes: wiring one process's stdout to another's stdin
+
+<Mermaid chart={`flowchart LR
+    a["ps aux"] -->|stdout → stdin| b["grep Finder"]
+    b -->|stdout → stdin| c["wc -l"]
+`} />
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ps aux | grep Finder | wc -l", output: "2" },
+  ]}
+/>
+
+A pipe (`|`) connects one command's stdout directly to the next command's
+stdin, with no intermediate file — the kernel wires them together as a
+genuine pipe (a kernel-managed buffer), and all three processes
+(`ps`, `grep`, `wc`) actually run **concurrently**, each consuming the
+previous one's output as it's produced rather than waiting for it to fully
+finish first.
+
+## Seeing output and saving it, at the same time
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "some-build-command | tee build.log",
+      output: "...build output streams to the terminal AND build.log...",
+    },
+  ]}
+/>
+
+`tee` reads stdin and writes it to **both** stdout and one or more files —
+useful specifically when you want to both watch something happen live and
+keep a permanent copy, rather than choosing one or the other.

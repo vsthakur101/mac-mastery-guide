@@ -1,0 +1,112 @@
+---
+title: "PATH, Environment Variables, and launchctl setenv"
+slug: "path-and-environment-variables"
+module: "shell"
+order: 7
+difficulty: "intermediate"
+summary: "Why a variable you set in Terminal isn't visible to GUI apps, and what launchctl setenv actually does about it."
+commands: ["echo", "export", "launchctl", "env"]
+tags: ["shell"]
+related: ["dotfile-load-order", "shell-builtins-vs-external-commands"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`PATH` is the environment variable every command-line tool relies on, and
+environment variables in general are the single most common thing people
+try to set once and expect to "just work" everywhere — only to discover a
+variable set in `.zshrc` is invisible to an app launched from the Dock.
+This guide explains why, and the actual fix.
+
+## What `PATH` is, concretely
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    {
+      command: "echo $PATH",
+      output: "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+    },
+    { command: "which python3", output: "/usr/bin/python3" },
+  ]}
+/>
+
+`PATH` is just a colon-separated list of directories. When you type a
+command name without a full path, the shell searches these directories
+**left to right** and runs the first match it finds — which is exactly why
+directory *order* matters: a Homebrew-installed `python3` at
+`/opt/homebrew/bin` shadows the Apple-provided one at `/usr/bin` only
+because Homebrew's directory comes first in the list.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[{ command: "export PATH=\"$HOME/bin:$PATH\"" }]}
+/>
+
+`export` is what makes a shell variable into an **environment variable** —
+the distinction matters: a plain variable (`FOO=bar`) only exists in the
+current shell; an exported one is copied into every **child process** that
+shell starts from then on (every command you run, every script).
+
+## The GUI problem
+
+<Pitfall>
+  Environment variables set in `.zshrc` only propagate to processes
+  launched *from* a shell that read `.zshrc` — meaning other Terminal
+  commands, and GUI apps launched by typing `open SomeApp.app` from
+  Terminal. An app launched normally (clicking its Dock icon, Spotlight,
+  double-clicking in Finder) is started by `launchd` or the Finder process
+  instead, neither of which ever ran your `.zshrc` — so it never sees that
+  variable, full stop, no matter how correctly your dotfiles are written.
+</Pitfall>
+
+This is the single most common "but it works in Terminal!" bug report for
+anything that needs an environment variable visible to a GUI app (a
+license key, an API endpoint override, a locale setting).
+
+## The actual fix: `launchctl setenv`
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "launchctl setenv MY_API_URL https://staging.example.internal" },
+    { command: "launchctl getenv MY_API_URL", output: "https://staging.example.internal" },
+  ]}
+/>
+
+`launchctl setenv` sets a variable in **launchd's own environment** — the
+actual parent of every GUI app on the system — which is why it (and only
+it) reaches apps launched from the Dock or Finder. It doesn't persist
+across a reboot by itself; for a variable that needs to survive restarts,
+it's set as part of a launch agent's property list (covered in the
+Processes module) rather than run by hand each time.
+
+<Callout type="tip">
+  This also explains why some older advice says to set environment
+  variables in <code>/etc/launchd.conf</code> — that file was deprecated
+  and stopped being read entirely as of El Capitan (10.11); running
+  <code>launchctl setenv</code> yourself (or scripting it via a launch
+  agent) is the only approach that's actually worked on any macOS version
+  released since.
+</Callout>
+
+## Checking what a specific process actually sees
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "env | grep MY_API_URL" },
+    {
+      command: "ps eww -p 1234 | tr ' ' '\\n' | grep MY_API_URL",
+      output: "MY_API_URL=https://staging.example.internal",
+    },
+  ]}
+/>
+
+`env` with no arguments shows the current shell's environment. For
+debugging "does process X actually have this variable," `ps eww -p <pid>`
+dumps a specific running process's environment directly — useful since a
+process started before you ran `launchctl setenv` keeps whatever
+environment it was launched with; setting it afterward only affects
+*future* launches, not ones already running.

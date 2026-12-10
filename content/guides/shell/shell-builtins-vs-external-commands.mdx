@@ -1,0 +1,96 @@
+---
+title: "Shell Built-ins vs External Commands"
+slug: "shell-builtins-vs-external-commands"
+module: "shell"
+order: 8
+difficulty: "beginner"
+summary: "Why type, which, and command -v sometimes disagree with each other, and why it matters whether a command is a built-in."
+commands: ["type", "which", "command", "cd"]
+tags: ["shell"]
+related: ["path-and-environment-variables", "dotfile-load-order"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Not every word you type at a prompt is a separate program on disk.
+`cd`, `echo`, `export`, and `alias` are all **shell built-ins** — code
+compiled directly into zsh or bash itself — while `ls`, `grep`, and `curl`
+are **external commands**: standalone executables the shell finds via
+`PATH` and runs as a separate process. Knowing which is which explains
+several otherwise-confusing behaviors.
+
+## Why `cd` has to be a built-in
+
+<Pitfall>
+  A separate process can't change its *parent's* working directory — a
+  child process's current directory is independent of the shell that
+  started it. If <code>cd</code> were an external program, running it
+  would change the child process's own directory and then exit, leaving
+  your shell exactly where it started. It has to be a built-in precisely
+  because changing the shell's own state is the entire point.
+</Pitfall>
+
+The same logic applies to `export`, `alias`, `unset`, and anything else
+that needs to modify the *current* shell's environment rather than just
+reading it.
+
+## Telling them apart
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "type cd", output: "cd is a shell builtin" },
+    { command: "type ls", output: "ls is /bin/ls" },
+    {
+      command: "type python3",
+      output: "python3 is /opt/homebrew/bin/python3",
+    },
+  ]}
+/>
+
+`type` is the most informative of the three — it tells you *what kind* of
+thing a name resolves to (builtin, alias, function, or a file path) rather
+than just a yes/no answer.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "which cd" },
+    { command: "command -v cd", output: "cd" },
+  ]}
+/>
+
+<Explain of="which cd vs command -v cd">
+  <Bit position="which" value="(nothing)" meaning="which only knows about files on PATH — a builtin has no file to point at, so it prints nothing (or an error, depending on shell)." />
+  <Bit position="command -v" value="cd" meaning="the POSIX-standard way to ask &ldquo;how would this name resolve?&rdquo; — it correctly reports a builtin by name, not a path." />
+</Explain>
+
+This is the practical reason `command -v` is the one to reach for in
+scripts that need to check "does this command exist" portably — it's
+specified by POSIX and handles built-ins, functions, aliases, and external
+commands uniformly, while `which` is implemented differently (and
+sometimes not at all) across shells and is really only reliable for
+checking external commands.
+
+## Overriding a built-in on purpose
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "command cd /tmp" },
+  ]}
+/>
+
+The `command` built-in (not to be confused with `command -v`) forces the
+shell to skip any function or alias with the same name and run the actual
+builtin or external program directly — useful when you've defined a shell
+function wrapping `cd` (common in tools like `nvm` or directory-jumping
+plugins) but need the real, unwrapped behavior for a specific call.
+
+<Callout type="tip">
+  Run <code>type -a ls</code> (bash) or <code>whence -a ls</code> (zsh) to
+  see <em>every</em> match for a name, in the order the shell would
+  actually try them — useful when an alias, a function, and a real binary
+  all share a name and you're not sure which one is winning.
+</Callout>
