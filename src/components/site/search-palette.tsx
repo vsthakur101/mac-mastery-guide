@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SearchIcon } from "lucide-react";
@@ -72,7 +77,7 @@ export function SearchPalette() {
     if (!next) setQuery("");
   }
 
-  function onInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function onInputKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (results.length === 0) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();

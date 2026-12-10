@@ -1,15 +1,26 @@
 // Syncs Velite's build output (.velite/guides.json) into SQLite.
-// See docs/04-DATA-MODEL.md §3. Wipes and re-inserts every content-derived
-// table on each run; never touches users/bookmarks/progress/notes.
+// See docs/04-DATA-MODEL.md §3.
+//
+// categories/guides/commands/tags are upserted by their natural key (slug
+// or name), not wiped and reinserted — bookmarks/progress/notes reference
+// guides.id by foreign key, and a wipe-and-reinsert would hand every guide
+// a fresh autoincrement id on every run, silently breaking (or, with that
+// FK, outright failing) all existing user-local data. guideTags/
+// guideCommands/guideRelated are pure join tables with nothing referencing
+// them, so those are still safely rebuilt from scratch each run.
+import { eq, sql } from "drizzle-orm";
 import { guides as compiledGuides } from "../.velite";
 import { db, sqlite } from "../src/db/client";
 import {
+  bookmarks,
   categories,
   commands,
   guideCommands,
   guideRelated,
   guides,
   guideTags,
+  notes,
+  progress,
   tags,
 } from "../src/db/schema";
 
@@ -50,20 +61,15 @@ function run() {
   const now = new Date().toISOString();
 
   db.transaction((tx) => {
-    // Wipe content-derived tables (order matters: children before parents).
-    tx.delete(guideCommands).run();
-    tx.delete(guideTags).run();
-    tx.delete(guideRelated).run();
-    tx.delete(guides).run();
-    tx.delete(commands).run();
-    tx.delete(tags).run();
-    tx.delete(categories).run();
-
     const categoryIdBySlug = new Map<string, number>();
     for (const mod of MODULES) {
       const [row] = tx
         .insert(categories)
         .values({ slug: mod.slug, title: mod.title, order: mod.order })
+        .onConflictDoUpdate({
+          target: categories.slug,
+          set: { title: mod.title, order: mod.order },
+        })
         .returning({ id: categories.id })
         .all();
       categoryIdBySlug.set(mod.slug, row.id);
@@ -72,6 +78,7 @@ function run() {
     const tagIdBySlug = new Map<string, number>();
     const commandIdByName = new Map<string, number>();
     const guideIdBySlug = new Map<string, number>();
+    const seenGuideSlugs = new Set<string>();
 
     for (const guide of compiledGuides) {
       const categoryId = categoryIdBySlug.get(guide.module);
@@ -80,25 +87,37 @@ function run() {
           `Guide "${guide.slug}" has unknown module "${guide.module}" — check MODULES in scripts/sync-content.ts`,
         );
       }
+      seenGuideSlugs.add(guide.slug);
 
+      const guideValues = {
+        slug: guide.slug,
+        title: guide.title,
+        categoryId,
+        order: guide.order,
+        difficulty: guide.difficulty,
+        summary: guide.summary,
+        excerpt: guide.excerpt,
+        readingTimeMinutes: Math.max(
+          1,
+          Math.round(guide.metadata.readingTime),
+        ),
+        status: guide.status,
+        lastVerified: guide.lastVerified,
+        updatedAt: now,
+      };
       const [row] = tx
         .insert(guides)
-        .values({
-          slug: guide.slug,
-          title: guide.title,
-          categoryId,
-          order: guide.order,
-          difficulty: guide.difficulty,
-          summary: guide.summary,
-          excerpt: guide.excerpt,
-          readingTimeMinutes: Math.max(1, Math.round(guide.metadata.readingTime)),
-          status: guide.status,
-          lastVerified: guide.lastVerified,
-          updatedAt: now,
-        })
+        .values(guideValues)
+        .onConflictDoUpdate({ target: guides.slug, set: guideValues })
         .returning({ id: guides.id })
         .all();
       guideIdBySlug.set(guide.slug, row.id);
+
+      // This guide's tag/command links are rebuilt from scratch below —
+      // cheap, and nothing references guideTags/guideCommands rows, so
+      // there's no stability requirement for them like there is for guides.
+      tx.delete(guideTags).where(eq(guideTags.guideId, row.id)).run();
+      tx.delete(guideCommands).where(eq(guideCommands.guideId, row.id)).run();
 
       for (const tagSlug of guide.tags) {
         let tagId = tagIdBySlug.get(tagSlug);
@@ -106,6 +125,10 @@ function run() {
           const [tagRow] = tx
             .insert(tags)
             .values({ slug: tagSlug, label: tagSlug })
+            .onConflictDoUpdate({
+              target: tags.slug,
+              set: { label: tagSlug },
+            })
             .returning({ id: tags.id })
             .all();
           tagId = tagRow.id;
@@ -117,11 +140,13 @@ function run() {
       for (const commandName of guide.commands) {
         let commandId = commandIdByName.get(commandName);
         if (!commandId) {
+          const shortDescription = COMMAND_DESCRIPTIONS[commandName] ?? null;
           const [cmdRow] = tx
             .insert(commands)
-            .values({
-              name: commandName,
-              shortDescription: COMMAND_DESCRIPTIONS[commandName] ?? null,
+            .values({ name: commandName, shortDescription })
+            .onConflictDoUpdate({
+              target: commands.name,
+              set: { shortDescription },
             })
             .returning({ id: commands.id })
             .all();
@@ -132,9 +157,11 @@ function run() {
       }
     }
 
-    // Second pass for `related`: every guide row must exist first.
+    // `related` needs every guide row to already exist, so it's a second
+    // pass — rebuilt from scratch per guide, same reasoning as above.
     for (const guide of compiledGuides) {
       const guideId = guideIdBySlug.get(guide.slug)!;
+      tx.delete(guideRelated).where(eq(guideRelated.guideId, guideId)).run();
       for (const relatedSlug of guide.related) {
         const relatedGuideId = guideIdBySlug.get(relatedSlug);
         if (!relatedGuideId) {
@@ -146,11 +173,48 @@ function run() {
         tx.insert(guideRelated).values({ guideId, relatedGuideId }).run();
       }
     }
+
+    // A guide removed from content entirely (no longer compiled) is
+    // actually deleted — cascading its bookmarks/progress/notes too, since
+    // once the guide is gone, personal data about it no longer means
+    // anything. This is the one case where user-local data does change as
+    // a direct result of a content sync, and it's deliberate.
+    const staleGuides = tx
+      .select({ id: guides.id, slug: guides.slug })
+      .from(guides)
+      .all()
+      .filter((g) => !seenGuideSlugs.has(g.slug));
+    for (const stale of staleGuides) {
+      tx.delete(bookmarks).where(eq(bookmarks.guideId, stale.id)).run();
+      tx.delete(progress).where(eq(progress.guideId, stale.id)).run();
+      tx.delete(notes).where(eq(notes.guideId, stale.id)).run();
+      tx.delete(guideTags).where(eq(guideTags.guideId, stale.id)).run();
+      tx.delete(guideCommands).where(eq(guideCommands.guideId, stale.id)).run();
+      tx.delete(guideRelated).where(eq(guideRelated.guideId, stale.id)).run();
+      tx
+        .delete(guideRelated)
+        .where(eq(guideRelated.relatedGuideId, stale.id))
+        .run();
+      tx.delete(guides).where(eq(guides.id, stale.id)).run();
+    }
+
+    // tags/commands aren't referenced by any user-local table, so — unlike
+    // guides — pruning ones no guide links to anymore is safe, and keeps a
+    // command renamed or removed from a guide's frontmatter from lingering
+    // on /commands forever.
+    tx.run(
+      sql`DELETE FROM ${tags} WHERE id NOT IN (SELECT DISTINCT tag_id FROM ${guideTags})`,
+    );
+    tx.run(
+      sql`DELETE FROM ${commands} WHERE id NOT IN (SELECT DISTINCT command_id FROM ${guideCommands})`,
+    );
   });
 
   // Rebuild the FTS index from scratch — simplest approach at this content
   // volume (see docs/04-DATA-MODEL.md §2). `guides_fts` is a standalone FTS5
-  // table (see scripts/migrate.ts), so a blanket delete is always safe.
+  // table (see scripts/migrate.ts), so a blanket delete is always safe —
+  // its guide_id values are just copied alongside title/summary/excerpt,
+  // not a foreign key, so there's no analogous stability concern here.
   sqlite.exec(`DELETE FROM guides_fts;`);
   sqlite.exec(`
     INSERT INTO guides_fts (guide_id, title, summary, excerpt)

@@ -122,7 +122,7 @@ SQLite: categories, guides, tags, guide_tags, commands,
         guide_commands, guide_related, guides_fts
 ```
 
-`scripts/sync-content.ts` runs after every Velite build (wire it into the `build`/`dev` npm scripts): it wipes and re-inserts the *content-derived* tables (everything except the `users`/`bookmarks`/`progress`/`notes` block, which it never touches) so content edits are always correctly reflected and there's no drift between MDX frontmatter and the DB.
+`scripts/sync-content.ts` runs after every Velite build (wire it into the `build`/`dev` npm scripts) and keeps the *content-derived* tables in step with the MDX frontmatter. `categories`/`guides`/`commands`/`tags` are **upserted by their natural key** (slug or name), not wiped and reinserted — `bookmarks`/`progress`/`notes` reference `guides.id` by foreign key, and reinserting every guide with a fresh autoincrement id on each run would silently invalidate (or, with that FK in place, outright fail on) all existing user-local data. `guide_tags`/`guide_commands`/`guide_related` are plain join tables nothing else references, so those are still safely rebuilt from scratch each run. A guide removed from content entirely is deleted, cascading its bookmarks/progress/notes with it — the one case where a sync does intentionally touch user-local data.
 
 ## 4. Why this split (content-in-files, index-in-DB)
 

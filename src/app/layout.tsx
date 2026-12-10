@@ -65,7 +65,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <SidebarNav />
                 </Suspense>
               </MobileNav>
-              <Link href="/" className="font-heading text-lg font-semibold">
+              <Link
+                href="/"
+                className="font-heading text-base font-semibold whitespace-nowrap sm:text-lg"
+              >
                 macOS Mastery Guide
               </Link>
               <nav className="hidden items-center gap-4 text-sm text-muted-foreground md:flex">

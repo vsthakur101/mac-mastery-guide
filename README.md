@@ -24,15 +24,18 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Status
 
-Phases 0–3 done. On top of the content pipeline and component library:
+Phases 0–4 done. On top of the content pipeline, component library, search,
+command reference, and bookmarks/progress from earlier phases, Phase 4
+added:
 
-- **Search** — ⌘K command palette, backed by a standalone SQLite FTS5 table (`/api/search`).
-- **Command Reference** — `/commands` and `/commands/[name]`, aggregating every guide that mentions a command.
-- **Module landing pages** — `/modules/[slug]`, listing a module's guides with read-progress indicators.
-- **Bookmarks & progress** — per-guide Bookmark / Mark as read buttons (Server Actions), rolled up at `/progress`. Single local user, no auth, per `docs/01-ARCHITECTURE.md`.
-- **Related guides, breadcrumbs, prev/next** — on every guide page.
+- **Visual identity** — an indigo accent (not macOS's own system blue) and a Fraunces serif for headings, paired with Geist Sans/Mono.
+- **A real homepage** — hero, a data-driven "start here" (whichever module actually has guides yet), and a catalog of every published guide.
+- **Mobile** — a slide-in nav drawer below `md` (the sidebar is otherwise unreachable on a phone), responsive header, components that already reflowed correctly.
+- **Accessibility** — the ⌘K command palette is now fully keyboard-operable (arrow keys + Enter, proper combobox/listbox ARIA); all Framer Motion animations already respected `prefers-reduced-motion`.
+- **Print stylesheet** — guide pages print cleanly: chrome and action buttons hidden, colors forced to light mode regardless of the active theme.
+- **A real bug fix**: `npm run sync-content` used to wipe and reinsert every guide with fresh ids on each run, which broke (or outright failed, via a `FOREIGN KEY` error) any existing bookmark/progress data. It now upserts by natural key (slug/name) so ids stay stable — see `docs/04-DATA-MODEL.md`.
 
-4 real guides now exist (`file-permissions-deep-dive`, `acls-on-macos`,
+4 real guides exist (`file-permissions-deep-dive`, `acls-on-macos`,
 `extended-attributes-xattr`, `zsh-vs-bash`) to exercise all of the above.
 Visit `/dev/components` (not in the nav) to see every MDX component with
 sample data. After editing content, resync with:
@@ -41,4 +44,4 @@ sample data. After editing content, resync with:
 npm run sync-content
 ```
 
-See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for Phase 4 (polish & visual identity) next.
+See [docs/03-ROADMAP.md](docs/03-ROADMAP.md) for Phase 5 (content authoring at scale — the remaining ~78 guides) next.

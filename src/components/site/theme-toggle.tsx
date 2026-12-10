@@ -30,7 +30,12 @@ export function ThemeToggle() {
 
   return (
     <Button variant="ghost" size="sm" onClick={toggle} aria-label="Toggle theme">
-      {isDark === null ? null : isDark ? "☀️ Light" : "🌙 Dark"}
+      {isDark === null ? null : (
+        <>
+          <span>{isDark ? "☀️" : "🌙"}</span>
+          <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>
+        </>
+      )}
     </Button>
   );
 }
