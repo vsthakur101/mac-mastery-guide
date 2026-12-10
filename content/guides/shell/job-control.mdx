@@ -18,6 +18,20 @@ is the set of shell features for managing several of them at once in a
 single terminal: pausing, backgrounding, resuming, and deciding what
 happens to a job when the terminal itself closes.
 
+<LessonDiagram
+  title="Moving a job between states"
+  nodes={[
+    ["f", 0, 0, "Foreground", "owns the keyboard", 1],
+    ["s", 1, 0, "Suspended", "paused"],
+    ["b", 1, 1, "Background", "running"],
+  ]}
+  edges={[
+    ["f", "s", "Ctrl-Z", "Ctrl-Z pauses the foreground job."],
+    ["s", "b", "bg", "bg resumes it without taking your prompt."],
+    ["b", "f", "fg", "fg brings it back to the foreground."],
+  ]}
+/>
+
 ## Backgrounding with `&`, and the job table
 
 <Terminal

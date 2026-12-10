@@ -18,6 +18,22 @@ Linux, or an older Mac, or followed a tutorial written a few years back, you
 may be used to **bash** instead — here's what actually changed, and why it
 mattered more than most shell swaps do.
 
+<LessonDiagram
+  title="Which shell actually runs"
+  nodes={[
+    ["w", 0, 0, "New window", "interactive use"],
+    ["acc", 1, 0, "Login shell", "set with chsh"],
+    ["z", 1, 1, "/bin/zsh", "the default", 1],
+    ["sc", 0, 1, "A script", "#!/bin/bash"],
+    ["b", 0, 2, "/bin/bash", "version 3.2"],
+  ]}
+  edges={[
+    ["w", "acc", "asks", "A new window uses the shell recorded on your account."],
+    ["acc", "z", "starts", "Since Catalina, new accounts default to zsh."],
+    ["sc", "b", "shebang", "A script uses the interpreter on its first line, whatever your login shell is."],
+  ]}
+/>
+
 ## Checking which shell you're in
 
 <Terminal

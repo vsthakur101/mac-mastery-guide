@@ -27,16 +27,24 @@ book assumes you have.
   { from: "XNU", to: "App process", signal: "Return file bytes", description: "The read returns to user space, where the app interprets the document and presents it." },
 ]} />
 
-<Mermaid chart={`flowchart BT
-    k["Kernel: XNU<br/>(Mach microkernel + BSD kernel layer)"]
-    darwin["Darwin<br/>XNU + BSD userland tools, I/O Kit drivers, launchd"]
-    coreos["Core OS layer<br/>libSystem, Core Foundation, IOKit, Security.framework"]
-    media["Core Services / Media layers<br/>CFNetwork, Core Data, Core Graphics, Core Audio"]
-    appkit["Application frameworks<br/>AppKit (Mac), UIKit (Catalyst), SwiftUI"]
-    aqua["Aqua<br/>WindowServer, Dock, Finder, the UI you see"]
-
-    k --> darwin --> coreos --> media --> appkit --> aqua
-`} />
+<LessonDiagram
+  title="The stack, from kernel to screen"
+  nodes={[
+    ["aq", 0, 0, "Aqua", "what you see"],
+    ["ap", 0, 1, "App frameworks", "AppKit, SwiftUI"],
+    ["cs", 0, 2, "Core Services", "networking, data"],
+    ["os", 0, 3, "Core OS", "libSystem, Security"],
+    ["dw", 0, 4, "Darwin", "tools, launchd"],
+    ["x", 0, 5, "XNU kernel", "Mach + BSD", 1],
+  ]}
+  edges={[
+    ["x", "dw", "supports", "XNU is the kernel at the bottom of Darwin."],
+    ["dw", "os", "supports", "Darwin's services carry the low-level libraries."],
+    ["os", "cs", "supports", "Core Services build on those libraries."],
+    ["cs", "ap", "supports", "App frameworks give developers a higher-level interface."],
+    ["ap", "aq", "draws", "The visible interface is the top layer."],
+  ]}
+/>
 
 Each layer exists to hide the complexity of the one below it from the one
 above it — standard operating-system design, but worth being explicit

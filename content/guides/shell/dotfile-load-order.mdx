@@ -21,31 +21,22 @@ started — interactively, as a login shell, or neither.
 
 ## The sequence
 
-<Mermaid chart={`sequenceDiagram
-    participant Shell as New zsh process
-    participant zshenv as .zshenv
-    participant zprofile as .zprofile
-    participant zshrc as .zshrc
-    participant zlogin as .zlogin
-
-    Shell->>zshenv: Always, every time
-    alt Login shell
-        Shell->>zprofile: Once, before .zshrc
-    end
-    alt Interactive shell
-        Shell->>zshrc: Every interactive shell
-    end
-    alt Login shell
-        Shell->>zlogin: After .zshrc
-    end
-`} />
-
-<FlowSteps steps={[
-  { from: "New zsh process", to: ".zshenv", signal: "Read environment setup", description: "If present, the user environment file runs for every normal zsh invocation." },
-  { from: "Login shell", to: ".zprofile", signal: "Run login setup", description: "A login shell reads this file before the interactive setup file." },
-  { from: "Interactive shell", to: ".zshrc", signal: "Load the interactive setup", description: "An interactive shell loads its prompt, bindings, aliases, and other session settings here." },
-  { from: "Login shell", to: ".zlogin", signal: "Run late login setup", description: "A login shell runs this after the earlier startup files. Non-login shells skip both login files." },
-]} />
+<LessonDiagram
+  title="zsh startup order"
+  nodes={[
+    ["z", 0, 0, "zsh starts", "a new process"],
+    ["env", 1, 0, ".zshenv", "every shell"],
+    ["pro", 1, 1, ".zprofile", "login shells"],
+    ["rc", 0, 1, ".zshrc", "interactive shells", 1],
+    ["lg", 0, 2, ".zlogin", "login shells"],
+  ]}
+  edges={[
+    ["z", "env", "always", "Every zsh reads .zshenv first."],
+    ["env", "pro", "if login", "A login shell reads .zprofile next."],
+    ["pro", "rc", "interactive", "An interactive shell then reads .zshrc."],
+    ["rc", "lg", "if login", "A login shell finishes with .zlogin."],
+  ]}
+/>
 
 Two independent questions decide which files run: **is this a login
 shell?** (the first process when you log in, or anything started with

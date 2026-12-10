@@ -19,6 +19,23 @@ copies and archives that actually preserve everything macOS cares about,
 and `hdiutil` for disk images. Picking the wrong one is usually what's
 behind "why did this lose my file's metadata when I unzipped it."
 
+<LessonDiagram
+  title="What survives each round trip"
+  nodes={[
+    ["src", 0, 0, "Folder on a Mac", "files plus metadata"],
+    ["ditto", 1, 0, "ditto -c -k", "keeps xattrs", 1],
+    ["mac", 1, 1, "Restored on Mac", "metadata intact"],
+    ["zip", 0, 1, "zip -r", "portable archive"],
+    ["any", 0, 2, "Any platform", "Mac metadata may be lost"],
+  ]}
+  edges={[
+    ["src", "ditto", "for a Mac", "ditto builds a zip that carries macOS metadata."],
+    ["ditto", "mac", "ditto -x", "Extracting with ditto restores the files and their attributes."],
+    ["src", "zip", "for others", "zip builds an archive that every platform can open."],
+    ["zip", "any", "unzip", "It opens anywhere, but Mac-specific metadata may not survive."],
+  ]}
+/>
+
 ## `tar` — the portable standard
 
 <Terminal

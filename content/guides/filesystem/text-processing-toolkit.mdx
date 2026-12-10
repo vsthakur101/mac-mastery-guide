@@ -19,6 +19,25 @@ time (see [pipes and redirection](/guides/pipes-redirection-file-descriptors)
 for how the piping itself works). This guide is pattern-first: a real
 before/after for each tool, then a combined pipeline at the end.
 
+<LessonDiagram
+  title="Ranking requests, one stage at a time"
+  nodes={[
+    ["g", 0, 0, "grep GET", "keep matching lines"],
+    ["a", 1, 0, "awk", "take the path column"],
+    ["s", 1, 1, "sort", "group duplicates"],
+    ["u", 0, 1, "uniq -c", "count each group"],
+    ["r", 0, 2, "sort -rn", "largest first"],
+    ["h", 1, 2, "head -5", "top five", 1],
+  ]}
+  edges={[
+    ["g", "a", "lines", "grep passes along only the matching log lines."],
+    ["a", "s", "paths", "awk reduces each line to its request path."],
+    ["s", "u", "grouped", "sort puts identical paths next to each other."],
+    ["u", "r", "counts", "uniq -c replaces each group with a count."],
+    ["r", "h", "ranked", "The highest counts come first, and head keeps five."],
+  ]}
+/>
+
 ## `grep` — find lines matching a pattern
 
 <Terminal

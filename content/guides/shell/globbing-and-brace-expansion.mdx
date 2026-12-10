@@ -18,6 +18,21 @@ expands it into a literal list of matching filenames *before* the command
 ever runs. Understanding this one fact (glob expansion happens first, the
 command never sees the pattern) explains most globbing surprises.
 
+<LessonDiagram
+  title="The shell expands, then runs"
+  nodes={[
+    ["t", 0, 0, "echo *.txt", "what you type"],
+    ["z", 1, 0, "zsh", "expands first", 1],
+    ["a", 1, 1, "a.txt b.txt", "real arguments"],
+    ["c", 0, 1, "echo", "never sees the *"],
+  ]}
+  edges={[
+    ["t", "z", "reads", "The shell reads the line and finds a pattern."],
+    ["z", "a", "matches", "It replaces the pattern with the matching filenames."],
+    ["a", "c", "runs with", "The command receives only the finished list."],
+  ]}
+/>
+
 ## Basic patterns
 
 <Terminal

@@ -22,11 +22,21 @@ layer of features the shell itself knows nothing about.
 
 ## What a terminal emulator actually does
 
-<FlowSteps steps={[
-  { from: "Keyboard", to: "Terminal emulator", signal: "Key event", description: "The terminal app receives the keystroke and encodes it as terminal input." },
-  { from: "Terminal emulator", to: "Shell or foreground program", signal: "Input through the PTY", description: "The emulator writes input to the pseudoterminal master. The process reads from the other end." },
-  { from: "Shell or foreground program", to: "Terminal emulator", signal: "Output through the PTY", description: "The program writes output, which the emulator reads and renders as text or interprets as terminal control sequences." },
-]} />
+<LessonDiagram
+  title="What sits between you and zsh"
+  nodes={[
+    ["k", 0, 0, "Keyboard", "your keys"],
+    ["e", 1, 0, "Terminal emulator", "the app you chose"],
+    ["pty", 1, 1, "Pseudo-terminal", "kernel device"],
+    ["sh", 0, 1, "zsh", "same in every app", 1],
+  ]}
+  edges={[
+    ["k", "e", "keys", "The emulator receives what you type."],
+    ["e", "pty", "writes", "It writes those characters to a pseudo-terminal."],
+    ["pty", "sh", "input", "The shell reads them as its input."],
+    ["sh", "pty", "output", "Output returns the same way for the emulator to draw."],
+  ]}
+/>
 
 A terminal emulator's job is narrow: display text, interpret a standard
 set of escape codes that programs use to move the cursor and set colors,

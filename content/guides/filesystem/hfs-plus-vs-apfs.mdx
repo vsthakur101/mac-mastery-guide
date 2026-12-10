@@ -20,6 +20,23 @@ drives and Fusion Drives the following year. It fully replaced **HFS+**
 — you'll still run into HFS+ regularly on older external drives, some
 Time Machine backup disks, and macOS installers for very old systems.
 
+<LessonDiagram
+  title="Saving a file when power can fail"
+  nodes={[
+    ["w", 0, 0, "Save a file", "new contents"],
+    ["h", 1, 0, "HFS+", "journals metadata"],
+    ["hd", 1, 1, "Data in place", "partial write risk"],
+    ["a", 0, 1, "APFS", "copy-on-write", 1],
+    ["ac", 0, 2, "Atomic switch", "metadata repointed"],
+  ]}
+  edges={[
+    ["w", "h", "on HFS+", "HFS+ logs the metadata change in its journal."],
+    ["h", "hd", "overwrites", "The journal does not protect file contents, which may be rewritten in place."],
+    ["w", "a", "on APFS", "APFS writes changed data to new blocks."],
+    ["a", "ac", "commits", "Only then does the metadata switch to them."],
+  ]}
+/>
+
 ## Checking which one you're actually on
 
 <Terminal

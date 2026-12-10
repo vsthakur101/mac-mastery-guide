@@ -37,12 +37,22 @@ behaviors that otherwise look like magic.
   ]}
 />
 
-<Mermaid chart={`flowchart LR
-    d1["Directory entry:<br/>&quot;report.txt&quot;"] --> inode["Inode 8603428<br/>(permissions, owner, size,<br/>pointers to data blocks)"]
-    d2["Directory entry:<br/>&quot;final-report.txt&quot;"] --> inode
-    data["Actual file data on disk"]
-    inode --> data
-`} />
+<LessonDiagram
+  title="Names, inodes and data"
+  nodes={[
+    ["n1", 0, 0, "report.txt", "directory entry"],
+    ["i", 1, 0, "Inode 8603428", "owner, mode, size", 1],
+    ["data", 2, 0, "Data blocks", "the contents"],
+    ["n2", 1, 1, "final-report.txt", "hard link"],
+    ["s", 0, 1, "shortcut.txt", "symlink"],
+  ]}
+  edges={[
+    ["n1", "i", "points to", "A filename is a directory entry that points to an inode."],
+    ["i", "data", "locates", "The inode records where the data lives."],
+    ["n2", "i", "same inode", "A hard link is a second, equal name for that inode."],
+    ["s", "n1", "by path", "A symlink only stores a path, so it breaks if that name goes away."],
+  ]}
+/>
 
 ## Hard links — a second name for the same inode
 

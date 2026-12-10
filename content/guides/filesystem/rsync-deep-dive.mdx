@@ -116,12 +116,19 @@ this guide.
 
 ## Incremental transfers — rsync's actual core trick
 
-<FlowSteps steps={[
-  { from: "Source file list", to: "Receiver", signal: "Compare size and timestamp", description: "By default, the quick check can skip files whose size and modification time already match." },
-  { from: "Receiver's old file", to: "Sender", signal: "Send block signatures", description: "When delta transfer is active and a basis file exists, the receiver summarizes blocks it can reuse." },
-  { from: "Source file", to: "Receiver", signal: "Send references and new bytes", description: "The sender finds matching blocks and transmits references to those blocks plus the bytes the receiver lacks." },
-  { from: "Old blocks and new bytes", to: "Updated destination file", signal: "Reconstruct file", description: "The receiver combines reused blocks and received data to produce the updated file.", kind: "change" },
-]} />
+<LessonDiagram
+  title="How a delta transfer works"
+  nodes={[
+    ["s", 0, 0, "Sender", "has the new file"],
+    ["r", 1, 0, "Receiver", "has the old file", 1],
+    ["o", 1, 1, "Updated file", "rebuilt and swapped in"],
+  ]}
+  edges={[
+    ["r", "s", "checksums", "The receiver summarizes the blocks it already has. Local copies skip this and send whole files by default."],
+    ["s", "r", "changed data", "The sender returns only new data, plus references to blocks that match."],
+    ["r", "o", "rebuild", "The receiver assembles the new version from both."],
+  ]}
+/>
 
 <Callout type="tip">
   Beyond just skipping files that haven't changed at all, `rsync`'s

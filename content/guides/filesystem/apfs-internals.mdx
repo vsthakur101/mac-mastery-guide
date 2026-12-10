@@ -21,20 +21,22 @@ now feel instant.
 
 ## Containers and volumes — not what you'd guess from Disk Utility
 
-<Mermaid chart={`flowchart TB
-    disk["Physical disk / partition"]
-    container["APFS Container<br/>(one shared free-space pool)"]
-    v1["Volume: Macintosh HD<br/>(read-only, sealed system files)"]
-    v2["Volume: Macintosh HD - Data<br/>(your actual files, ~/)"]
-    v3["Volume: VM (swap)"]
-    v4["Volume: Preboot, Recovery, Update"]
-
-    disk --> container
-    container --> v1
-    container --> v2
-    container --> v3
-    container --> v4
-`} />
+<LessonDiagram
+  title="One container, many volumes"
+  nodes={[
+    ["disk", 1, 0, "Physical partition", "on the internal disk"],
+    ["c", 1, 1, "APFS container", "one free-space pool", 1],
+    ["s", 0, 2, "System volume", "sealed, read-only"],
+    ["data", 1, 2, "Data volume", "your files"],
+    ["vm", 2, 2, "VM volume", "swap"],
+  ]}
+  edges={[
+    ["disk", "c", "holds", "The partition holds one APFS container."],
+    ["c", "s", "shares", "The sealed system volume draws from the container's free space."],
+    ["c", "data", "shares", "The Data volume draws from the same pool, with no fixed size of its own."],
+    ["c", "vm", "shares", "Swap lives in its own volume, again from the same pool."],
+  ]}
+/>
 
 An APFS **container** is the actual partition on disk; every **volume**
 inside it shares the *same* free space pool, rather than each volume

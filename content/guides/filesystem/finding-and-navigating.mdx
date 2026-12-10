@@ -19,6 +19,23 @@ usual reason one of them seems to "not work" when the problem is really
 just a mismatch between what you're searching and what that tool
 actually searches.
 
+<LessonDiagram
+  title="Two routes to a file"
+  nodes={[
+    ["q", 0, 0, "Your question", "where is the file?"],
+    ["f", 1, 0, "find", "walks the live tree"],
+    ["t", 1, 1, "Directories", "current, but slower"],
+    ["m", 0, 1, "mdfind", "asks Spotlight"],
+    ["i", 0, 2, "Spotlight index", "fast, may lag", 1],
+  ]}
+  edges={[
+    ["q", "f", "need it live", "find starts at the path you give it."],
+    ["f", "t", "traverses", "It visits every directory, so results are current."],
+    ["q", "m", "need speed", "mdfind skips the walk and sends a query instead."],
+    ["m", "i", "looks up", "The answer comes from the index, which can miss very new or excluded files."],
+  ]}
+/>
+
 ## `find` — walks the real filesystem, right now
 
 <Terminal

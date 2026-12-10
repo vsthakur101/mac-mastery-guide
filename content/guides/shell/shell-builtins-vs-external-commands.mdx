@@ -20,6 +20,21 @@ are **external commands**: standalone executables the shell finds via
 `PATH` and runs as a separate process. Knowing which is which explains
 several otherwise-confusing behaviors.
 
+<LessonDiagram
+  title="How a name is resolved"
+  nodes={[
+    ["n", 0, 0, "You type a name", "for example cd"],
+    ["al", 1, 0, "Alias or function", "checked first"],
+    ["bi", 1, 1, "Builtin", "runs in the shell", 1],
+    ["pa", 0, 1, "PATH search", "starts a program"],
+  ]}
+  edges={[
+    ["n", "al", "check", "The shell first looks for an alias or a function."],
+    ["al", "bi", "if none", "Next it checks its builtins, which can change the shell itself."],
+    ["bi", "pa", "if none", "Only then does it search PATH for an executable file."],
+  ]}
+/>
+
 ## Why `cd` has to be a built-in
 
 <Pitfall>

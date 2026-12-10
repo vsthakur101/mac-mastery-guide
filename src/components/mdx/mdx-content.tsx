@@ -5,6 +5,7 @@ import { Terminal } from "./terminal";
 import { Mermaid } from "./mermaid";
 import { Explain, Bit } from "./explain";
 import { CommandRef } from "./command-ref";
+import { LessonDiagram } from "./lesson-diagram";
 import { PermissionBits } from "./permission-bits";
 import { FileTreeAnimated } from "./file-tree-animated";
 import { FlowSteps } from "./flow-steps";
@@ -28,6 +29,7 @@ const sharedComponents: MDXComponentMap = {
   Explain,
   Bit,
   CommandRef,
+  LessonDiagram,
   PermissionBits,
   FileTreeAnimated,
   FlowSteps,

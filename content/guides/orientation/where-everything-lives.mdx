@@ -21,12 +21,20 @@ and whether you're allowed to touch it.
 
 ## The top level
 
-<FlowSteps steps={[
-  { from: "App for this user", to: "~/Library", signal: "Per-user data", description: "User-specific preferences and application support files live under that account's Library." },
-  { from: "System-wide app support", to: "/Library", signal: "Shared data", description: "Files installed for all users can live in the top-level Library." },
-  { from: "Apple system files", to: "/System/Library", signal: "System resources", description: "macOS supplies core frameworks and system resources here." },
-  { from: "External disk attached", to: "/Volumes/ExternalDrive", signal: "Filesystem mounted", description: "Once mounted, the external filesystem is reachable under its mount point.", kind: "change" },
-]} />
+<LessonDiagram
+  title="Three Library folders, three owners"
+  nodes={[
+    ["app", 0, 0, "An app", "needs a support file"],
+    ["u", 1, 0, "~/Library", "this user only", 1],
+    ["l", 1, 1, "/Library", "all users"],
+    ["s", 1, 2, "/System/Library", "Apple, sealed"],
+  ]}
+  edges={[
+    ["app", "u", "looks here", "Per-user settings and data live in your own Library."],
+    ["u", "l", "then", "Items shared by every user live in /Library."],
+    ["l", "s", "then", "Apple's own files are in /System/Library, which you cannot change."],
+  ]}
+/>
 
 <FileTreeAnimated
   root="/"

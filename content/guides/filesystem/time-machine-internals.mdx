@@ -47,11 +47,20 @@ applied to the whole volume instead of one file). This is what powers the
 "Browse other Time Machine disks..." style recovery of a file you deleted
 an hour ago, even without ever plugging in a backup drive.
 
-<Mermaid chart={`flowchart LR
-    s1["9:00 snapshot"] -->|only changed blocks since 9:00 are new| s2["10:00 snapshot"]
-    s2 -->|only changed blocks since 10:00 are new| s3["11:00 snapshot"]
-    s3 -->|live, still changing| now["Current volume state"]
-`} />
+<LessonDiagram
+  title="Local snapshot or real backup"
+  nodes={[
+    ["v", 0, 0, "Live volume", "your files today"],
+    ["sn", 1, 0, "Local snapshot", "same disk", 1],
+    ["th", 1, 1, "Thinned", "when space runs low"],
+    ["b", 0, 1, "Backup disk", "a separate drive"],
+  ]}
+  edges={[
+    ["v", "sn", "captures", "A snapshot freezes the volume's state on the same disk."],
+    ["sn", "th", "expires", "macOS removes old snapshots as space or age requires."],
+    ["v", "b", "copies out", "Only a copy on another drive survives losing this one."],
+  ]}
+/>
 
 ## Thinning — why old local snapshots eventually disappear
 

@@ -18,6 +18,21 @@ decide who can read it, write to it, or run it. They look cryptic at first —
 `-rwxr-xr-x` — but once you know what each position means, you can read any
 `ls -l` output at a glance, and `chmod`'s three-digit numbers stop being magic.
 
+<LessonDiagram
+  title="Which permission bits apply"
+  nodes={[
+    ["p", 0, 0, "Your process", "user and groups"],
+    ["o", 1, 0, "Owner?", "use owner bits", 1],
+    ["g", 1, 1, "In the group?", "use group bits"],
+    ["e", 1, 2, "Everyone else", "use other bits"],
+  ]}
+  edges={[
+    ["p", "o", "check", "If your user owns the file, only the owner bits count."],
+    ["o", "g", "if not", "Otherwise, membership of the file's group selects the group bits."],
+    ["g", "e", "if not", "Otherwise the other bits apply. Only one class is ever used."],
+  ]}
+/>
+
 ## The three permission groups
 
 Every file has **three** sets of permissions, checked in this order:

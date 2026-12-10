@@ -20,6 +20,21 @@ earlier PowerPC-to-Intel transition. This guide covers what changed under
 the hood, since several things in this book behave differently (or don't
 exist at all) depending on which kind of Mac you're following along on.
 
+<LessonDiagram
+  title="Two ways onto an Apple chip"
+  nodes={[
+    ["x", 0, 0, "Intel app", "x86_64"],
+    ["ro", 1, 0, "Rosetta 2", "translates", 1],
+    ["cpu", 1, 1, "Apple Silicon", "executes arm64"],
+    ["n", 0, 1, "Native app", "arm64"],
+  ]}
+  edges={[
+    ["x", "ro", "launch", "An Intel-only app is handed to Rosetta."],
+    ["ro", "cpu", "arm64 code", "Rosetta translates its instructions for the chip."],
+    ["n", "cpu", "direct", "A native app runs with no translation."],
+  ]}
+/>
+
 ## Telling them apart, and running both kinds of binary
 
 <Terminal

@@ -19,6 +19,21 @@ alongside its data, invisible to `ls -l` and most everyday tools. The one
 every Mac user eventually runs into is `com.apple.quarantine`, the flag
 behind "are you sure you want to open this?" dialogs.
 
+<LessonDiagram
+  title="The life of a quarantine flag"
+  nodes={[
+    ["dl", 0, 0, "Browser download", "a new file"],
+    ["q", 1, 0, "Quarantine flag", "com.apple.quarantine"],
+    ["gk", 1, 1, "Gatekeeper", "checks on first open", 1],
+    ["run", 0, 1, "App opens", "after approval"],
+  ]}
+  edges={[
+    ["dl", "q", "tags", "The downloading app saves the file and attaches the quarantine attribute."],
+    ["q", "gk", "first open", "The attribute makes macOS assess the app when you first open it."],
+    ["gk", "run", "passes", "If the assessment passes and you approve, the app opens."],
+  ]}
+/>
+
 ## Where this shows up in the Finder
 
 Download an app or disk image from a browser and macOS tags the file with

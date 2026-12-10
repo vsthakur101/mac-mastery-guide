@@ -21,6 +21,23 @@ to which files, the metadata structures from
 [inodes, hard links, and symlinks](/guides/inodes-hard-links-symlinks) —
 is internally consistent.
 
+<LessonDiagram
+  title="A safe repair sequence"
+  nodes={[
+    ["u", 0, 0, "Unmount volume", "or use Recovery"],
+    ["c", 1, 0, "fsck_apfs -n", "check only", 1],
+    ["r", 1, 1, "Read the report", "is it damaged?"],
+    ["fix", 0, 1, "Repair pass", "back up first"],
+    ["v", 0, 2, "Check again", "confirm it is clean"],
+  ]}
+  edges={[
+    ["u", "c", "then", "Take the volume offline so it cannot change during the scan."],
+    ["c", "r", "reports", "The dry run lists problems without writing anything."],
+    ["r", "fix", "if damaged", "Only if problems are reported, run a repair."],
+    ["fix", "v", "verify", "Run the check again to confirm the result."],
+  ]}
+/>
+
 ## What's actually being checked
 
 First Aid (and the command-line tool underneath it, `fsck_apfs`) verifies

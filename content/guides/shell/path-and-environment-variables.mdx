@@ -19,6 +19,21 @@ try to set once and expect to "just work" everywhere — only to discover a
 variable set in `.zshrc` is invisible to an app launched from the Dock.
 This guide explains why, and the actual fix.
 
+<LessonDiagram
+  title="Who inherits a variable"
+  nodes={[
+    ["sh", 0, 0, "Terminal shell", "export FOO=1"],
+    ["cmd", 1, 0, "Command it runs", "inherits FOO"],
+    ["ld", 0, 1, "launchd", "setenv stores it", 1],
+    ["gui", 1, 1, "App from Dock", "child of launchd"],
+  ]}
+  edges={[
+    ["sh", "cmd", "export", "An exported variable is copied into the shell's child processes."],
+    ["sh", "ld", "setenv", "The Dock does not read your shell, so give launchd the value with launchctl setenv."],
+    ["ld", "gui", "new launch", "Apps launched afterwards inherit it; running apps do not change."],
+  ]}
+/>
+
 ## What `PATH` is, concretely
 
 <Terminal

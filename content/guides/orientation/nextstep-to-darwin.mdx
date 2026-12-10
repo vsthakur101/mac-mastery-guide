@@ -75,18 +75,22 @@ merged:
 
 ## How they fit together
 
-<Mermaid chart={`flowchart TB
-    bsd["BSD Unix (1970s–80s)<br/>POSIX, networking, userland tools"]
-    mach["Mach microkernel (1985, CMU)<br/>processes, IPC, virtual memory"]
-    nextstep["NeXTSTEP (1989)<br/>Mach + BSD + Objective-C app frameworks"]
-    darwin["Darwin (2000)<br/>Apple's open-source core: XNU kernel + BSD userland"]
-    macosx["Mac OS X (2001) → macOS today<br/>Darwin + Aqua UI + Apple's app frameworks"]
-
-    bsd --> nextstep
-    mach --> nextstep
-    nextstep --> darwin
-    darwin --> macosx
-`} />
+<LessonDiagram
+  title="How the lineage merged"
+  nodes={[
+    ["bsd", 0, 0, "BSD Unix", "POSIX, networking"],
+    ["nx", 1, 0, "NeXTSTEP", "NeXT, 1989"],
+    ["mach", 2, 0, "Mach", "processes, IPC"],
+    ["dw", 1, 1, "Darwin", "open-source core", 1],
+    ["mac", 1, 2, "macOS", "plus Aqua, frameworks"],
+  ]}
+  edges={[
+    ["bsd", "nx", "userland", "NeXTSTEP took its Unix layer from BSD."],
+    ["mach", "nx", "kernel", "It built that layer on the Mach kernel."],
+    ["nx", "dw", "becomes", "After Apple bought NeXT, this foundation became Darwin."],
+    ["dw", "mac", "underpins", "Apple's interface and frameworks sit on top of Darwin."],
+  ]}
+/>
 
 **XNU** (literally "X is Not Unix") is the name of the actual kernel binary
 running on your Mac right now — it's the Mach microkernel and the BSD

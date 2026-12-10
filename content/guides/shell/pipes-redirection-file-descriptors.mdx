@@ -22,11 +22,20 @@ command even starts.
 
 ## The three standard descriptors
 
-<FlowSteps steps={[
-  { from: "Keyboard", to: "Your process", signal: "fd 0 · stdin", description: "The process reads keyboard input through file descriptor 0." },
-  { from: "Your process", to: "Terminal", signal: "fd 1 · stdout", description: "Normal output goes to the terminal through file descriptor 1." },
-  { from: "Your process", to: "Terminal", signal: "fd 2 · stderr", description: "Diagnostics go to the terminal through their own descriptor, fd 2." },
-]} />
+<LessonDiagram
+  title="The three standard descriptors"
+  nodes={[
+    ["k", 0, 0, "Keyboard", "default input"],
+    ["p", 1, 0, "Your process", "three open files", 1],
+    ["out", 2, 0, "Output", "terminal or > file"],
+    ["err", 1, 1, "Errors", "terminal or 2> file"],
+  ]}
+  edges={[
+    ["k", "p", "fd 0", "The process reads standard input from descriptor 0."],
+    ["p", "out", "fd 1", "Normal results leave on descriptor 1, which > redirects."],
+    ["p", "err", "fd 2", "Errors leave separately on descriptor 2, which 2> redirects."],
+  ]}
+/>
 
 - **fd 0, stdin** — where a program reads its input from (the keyboard, by
   default).

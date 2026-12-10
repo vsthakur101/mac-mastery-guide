@@ -19,6 +19,21 @@ file's content and metadata into a database, which the command line can
 query directly, often faster and more precisely than typing into the
 Spotlight UI.
 
+<LessonDiagram
+  title="From saved file to search result"
+  nodes={[
+    ["f", 0, 0, "File changes", "saved or copied"],
+    ["imp", 1, 0, "Importer", "extracts metadata"],
+    ["i", 1, 1, "Spotlight index", "kept by mds", 1],
+    ["q", 0, 1, "mdfind / mdls", "read the index"],
+  ]}
+  edges={[
+    ["f", "imp", "noticed", "A change to a file is picked up for indexing."],
+    ["imp", "i", "stores", "A format-specific importer records content and attributes."],
+    ["i", "q", "answers", "Command-line queries read what was recorded."],
+  ]}
+/>
+
 ## Metadata — more than a filename and a timestamp
 
 <Terminal

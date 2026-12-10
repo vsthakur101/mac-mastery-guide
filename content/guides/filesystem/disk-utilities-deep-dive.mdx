@@ -19,6 +19,23 @@ makes it the right tool whenever you need to script disk operations or
 work on a Mac without a usable display (recovery mode, SSH into a headless
 Mac).
 
+<LessonDiagram
+  title="Identify before you act"
+  nodes={[
+    ["list", 0, 0, "diskutil list", "find the identifier", 1],
+    ["info", 1, 0, "diskutil info", "confirm the volume"],
+    ["un", 1, 1, "unmount", "detach the volume"],
+    ["mnt", 0, 1, "mount", "bring it back"],
+    ["ej", 1, 2, "eject", "whole disk, safe to pull"],
+  ]}
+  edges={[
+    ["list", "info", "disk4s2", "List the disks and note the identifier you intend to work on."],
+    ["info", "un", "right one?", "Confirm the name and mount point before changing anything."],
+    ["un", "mnt", "reversible", "An unmounted volume can be mounted again without replugging."],
+    ["un", "ej", "or eject", "Eject the whole disk before physically unplugging it."],
+  ]}
+/>
+
 ## Seeing what's actually attached
 
 <Terminal

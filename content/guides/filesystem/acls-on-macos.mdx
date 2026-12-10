@@ -20,6 +20,21 @@ describe three parties. macOS — like most modern Unix systems — layers
 permissions to specific additional users or groups without changing the
 base mode bits at all.
 
+<LessonDiagram
+  title="How an access check is decided"
+  nodes={[
+    ["who", 0, 0, "Access request", "bob opens a file"],
+    ["acl", 1, 0, "ACL entries", "checked first", 1],
+    ["mode", 1, 1, "POSIX mode bits", "owner / group / other"],
+    ["out", 0, 1, "Allow or deny", "the final answer"],
+  ]}
+  edges={[
+    ["who", "acl", "who asks?", "The kernel looks at the ACL entries first, in order; a matching allow or deny settles the rights it names."],
+    ["acl", "mode", "unsettled", "Rights the ACL does not settle fall through to the ordinary permission bits."],
+    ["mode", "out", "decides", "The bits for the matching class give the final answer."],
+  ]}
+/>
+
 ## Seeing whether a file has an ACL
 
 Plain `ls -l` hides ACLs entirely. Add `-e` to reveal them:
