@@ -101,7 +101,7 @@
 /* ---- reading typography ---- */
 .book-block { display: flow-root; padding-bottom: 0.75rem; }
 .book-block > * { margin-block: 0 !important; }
-.book-block[data-kind="heading"] { padding-bottom: 0.6rem; }
+.book-block:is([data-kind="heading"], [data-kind="lead"]) { padding-bottom: 0.6rem; }
 .book-block:has(> h2),
 .book-block:has(> h3) { padding-top: 0.5rem; }
 .book-block:first-child { padding-top: 0; }
@@ -151,6 +151,8 @@
 .book-prose [data-terminal] figure > span { flex: 1 0 100%; }
 .book-prose [data-terminal] figure > figcaption { flex: 1 1 12rem; margin: 0; line-height: 1.4; }
 .book-prose [data-terminal] figure > button { margin: 0; }
+/* In a terminal short of room, a long listing keeps its columns, smaller, and scrolls sideways. */
+.book-prose [data-terminal][data-fit] pre[data-listing] { white-space: pre; overflow-x: auto; font-size: 11px; line-height: 1.45; }
 .book-prose [data-lesson-diagram] > p { padding-block: 0.4rem; font-size: 0.95rem; }
 .book-prose [data-lesson-diagram] figcaption { padding: 0.5rem; }
 .book-prose [data-lesson-diagram] figcaption > div { margin-bottom: 0.25rem; }

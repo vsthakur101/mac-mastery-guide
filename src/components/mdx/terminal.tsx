@@ -3,9 +3,10 @@
 // Phase 2: the animated replacement for Phase 1's static version — see
 // docs/05-COMPONENT-SPEC.md. Props are unchanged from Phase 1 (plus the new
 // `mode`/`copyable` options), so Phase 1 guide content keeps working as-is.
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { useReducedMotion } from "./use-reduced-motion";
+import { FitContext } from "./fit-context";
 import { FlowTransfer, type FlowStep } from "./flow-steps";
 
 type Step = { command: string; output?: string; flow?: FlowStep };
@@ -28,7 +29,10 @@ export function Terminal({
   const [replay, setReplay] = useState(0);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-  const shown = reducedMotion ? steps.length : visibleCount;
+  // Too tall for a book page: show one step at a time, in the same space.
+  const tight = useContext(FitContext);
+  const fit = tight && steps.length > 1;
+  const shown = reducedMotion && !fit ? steps.length : visibleCount;
   const done = shown >= steps.length;
 
   // Autoplay: reveal one step at a time, each typed out, then pause before
@@ -53,13 +57,15 @@ export function Terminal({
   }
 
   return (
-    <div data-interactive="" data-terminal="" className="my-6 overflow-hidden rounded bg-[var(--cover)] text-sm">
-      <div key={replay} className="space-y-2 px-4 py-3 font-mono text-[#f9ebcd]">
+    <div data-interactive="" data-terminal="" data-fit={tight ? "" : undefined} className="my-6 overflow-hidden rounded bg-[var(--cover)] text-sm">
+      <div key={replay} className={`px-4 py-3 font-mono text-[#f9ebcd] ${fit ? "grid grid-cols-1 print:block" : "space-y-2"}`}>
         {/* Later steps are laid out invisibly so advancing never moves the page. */}
         {steps.map((step, i) => (
           <TerminalLine
             key={`${i}-${i < shown}`}
             pending={i >= shown}
+            stacked={fit}
+            covered={fit && i < shown - 1}
             prompt={prompt}
             step={step}
             // Only the most-recently-revealed line types out; earlier ones
@@ -72,19 +78,30 @@ export function Terminal({
           />
         ))}
       </div>
-      {!reducedMotion && steps.length > 0 && (
-        <div className="print-hidden flex border-t border-white/15 font-sans text-xs text-[#d8dcc3]">
-          <button
-            type="button"
-            onClick={() => {
-              setVisibleCount(1);
-              setReplay((count) => count + 1);
-            }}
-            className="min-h-10 px-4 py-2 hover:bg-white/10"
-          >
-            Replay
-          </button>
-          {mode === "step" && (
+      {(fit || !reducedMotion) && steps.length > 0 && (
+        <div className="print-hidden flex items-center border-t border-white/15 font-sans text-xs text-[#d8dcc3]">
+          {fit ? (
+            <button
+              type="button"
+              aria-disabled={shown === 1}
+              onClick={() => setVisibleCount((count) => Math.max(count - 1, 1))}
+              className="min-h-10 px-4 py-2 hover:bg-white/10 aria-disabled:opacity-50"
+            >
+              ← Previous step
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setVisibleCount(1);
+                setReplay((count) => count + 1);
+              }}
+              className="min-h-10 px-4 py-2 hover:bg-white/10"
+            >
+              Replay
+            </button>
+          )}
+          {(mode === "step" || fit) && (
             <button
               type="button"
               aria-disabled={done}
@@ -93,6 +110,11 @@ export function Terminal({
             >
               Next step →
             </button>
+          )}
+          {fit && (
+            <span aria-live="polite" className="ml-auto px-4">
+              Step {shown} of {steps.length}
+            </span>
           )}
         </div>
       )}
@@ -109,6 +131,8 @@ function TerminalLine({
   copied,
   onCopy,
   pending,
+  stacked,
+  covered,
 }: {
   prompt: string;
   step: Step;
@@ -118,6 +142,8 @@ function TerminalLine({
   copied: boolean;
   onCopy: () => void;
   pending: boolean;
+  stacked: boolean;
+  covered: boolean;
 }) {
   const typedCommand = useTypedText(step.command, animate);
   const [flowReplay, setFlowReplay] = useState(0);
@@ -125,8 +151,8 @@ function TerminalLine({
 
   return (
     <motion.div
-      className={pending ? "invisible" : undefined}
-      aria-hidden={pending || undefined}
+      className={`${stacked ? "min-w-0 [grid-area:1/1]" : ""} ${pending ? "invisible" : covered ? "invisible print:visible" : ""}`}
+      aria-hidden={pending || covered || undefined}
       initial={reducedMotion || pending ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
@@ -155,7 +181,7 @@ function TerminalLine({
         )}
       </div>
       {step.output && (
-        <pre className={`mt-1 whitespace-pre-wrap text-[#d8dcc3] ${complete ? "" : "invisible"}`}>
+        <pre data-listing={step.output.split("\n").length >= 8 ? "" : undefined} className={`mt-1 whitespace-pre-wrap text-[#d8dcc3] ${complete ? "" : "invisible"}`}>
           {step.output}
         </pre>
       )}

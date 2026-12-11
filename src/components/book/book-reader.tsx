@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { FitContext } from "../mdx/fit-context";
 import { BookFooter, useBookKeys, useSinglePage } from "./book-controls";
 import { paginate, type BlockKind } from "./paginate";
 
@@ -38,6 +39,8 @@ export function BookReader({
   const single = useSinglePage();
   const [pages, setPages] = useState<number[][] | null>(null);
   const [page, setPage] = useState(0);
+  // Blocks asked to take less room because they were taller than a page.
+  const [fitted, setFitted] = useState<ReadonlySet<number>>(new Set());
   const book = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const anchor = useRef<number | null>(null);
@@ -60,6 +63,15 @@ export function BookReader({
       if (cancelled || !box || box.clientHeight === 0) return;
       const heights = Array.from(box.children, (el) => (el as HTMLElement).offsetHeight);
       const next = paginate(heights, kinds, box.clientHeight);
+      // A terminal on an overfull page switches to one step at a time; measure again.
+      const tall = next
+        .filter((ids) => ids.reduce((sum, id) => sum + heights[id], 0) > box.clientHeight)
+        .flat()
+        .filter((id) => !fitted.has(id) && box.children[id].querySelector("[data-terminal]"));
+      if (tall.length) {
+        setFitted(new Set([...fitted, ...tall]));
+        return;
+      }
       const held = anchor.current;
       setPage(held === null ? pageFromHash(next.length) : Math.max(0, next.findIndex((p) => p.includes(held))));
       // Keep the address naming the page shown, after "#end" or a re-pagination.
@@ -75,7 +87,7 @@ export function BookReader({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [pages, kinds, single]);
+  }, [pages, kinds, single, fitted]);
 
   // A different page size means different page breaks; keep the first block
   // the reader was looking at.
@@ -91,6 +103,8 @@ export function BookReader({
           if (current) anchor.current = current[Math.min(page, current.length - 1)]?.[0] ?? 0;
           return null;
         });
+        // A taller page may have room for every step again.
+        setFitted(new Set());
       }
       size.current = next;
     });
@@ -179,7 +193,7 @@ export function BookReader({
       <div className="leaf-scroll book-prose" tabIndex={0}>
         {ids.map((id) => (
           <div key={id} className="book-block" data-kind={kinds[id]}>
-            {blocks[id]}
+            <FitContext.Provider value={fitted.has(id)}>{blocks[id]}</FitContext.Provider>
           </div>
         ))}
       </div>
@@ -203,7 +217,7 @@ export function BookReader({
               <div ref={measure} className="leaf-scroll book-prose">
                 {blocks.map((block, id) => (
                   <div key={id} className="book-block" data-kind={kinds[id]}>
-                    {block}
+                    <FitContext.Provider value={fitted.has(id)}>{block}</FitContext.Provider>
                   </div>
                 ))}
               </div>

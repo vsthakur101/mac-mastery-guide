@@ -68,7 +68,7 @@ export function renderMDXBlocks(code: string) {
   const kinds = blocks.map((node): BlockKind => {
     if (!isValidElement(node)) return "block";
     if (typeof node.type === "string" && /^h[1-6]$/.test(node.type)) return "heading";
-    return node.type === "p" && textOf(node).trimEnd().endsWith(":") ? "heading" : "block";
+    return node.type === "p" && textOf(node).trimEnd().endsWith(":") ? "lead" : "block";
   });
   return { blocks, kinds };
 }
