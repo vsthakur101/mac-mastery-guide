@@ -1,0 +1,76 @@
+---
+title: "Safe Mode, Recovery and NVRAM: When Each Helps"
+slug: "safe-mode-recovery-and-nvram"
+module: "troubleshooting"
+order: 82
+difficulty: "intermediate"
+summary: "What each startup tool is for, how to enter it on Apple silicon and Intel, and why most problems do not need an NVRAM or SMC reset."
+commands: ["system_profiler", "nvram", "diskutil"]
+tags: ["troubleshooting", "apple-silicon"]
+related: ["apple-silicon-vs-intel", "fsck-and-first-aid", "login-and-background-items", "software-update-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**Safe mode** is a test, **Recovery** is a repair bench, and the NVRAM and SMC
+resets are narrow fixes for particular hardware symptoms.
+
+<LessonDiagram
+  title="What safe mode tells you"
+  nodes={[
+    ["s", 0, 0, "Safe mode", "try the problem"],
+    ["bad", 1, 0, "Still broken", "system or disk"],
+    ["r", 2, 0, "Recovery", "repair, reinstall"],
+    ["ok", 0, 1, "Works fine", "something added", 1],
+    ["x", 1, 1, "Remove it", "extension, item"],
+  ]}
+  edges={[
+    ["s", "bad", "fails", "The cause is in macOS, the disk or the hardware."],
+    ["bad", "r", "go to", "Recovery runs from outside your installed system."],
+    ["s", "ok", "works", "Safe mode left out what causes the trouble."],
+    ["ok", "x", "suspect", "Look at login items and third-party extensions."],
+  ]}
+/>
+
+## Getting there
+
+| | Apple silicon | Intel |
+| --- | --- | --- |
+| Safe mode | hold the power button, pick the disk, hold Shift, **Continue in Safe Mode** | hold Shift at restart |
+| Recovery | hold the power button, **Options** | Command-R |
+
+Shut down first on Apple silicon. Restart normally to leave safe mode.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "system_profiler SPSoftwareDataType | grep 'Boot Mode'", output: "      Boot Mode: Normal" },
+  ]}
+/>
+
+## What Recovery offers
+
+- **Disk Utility**, to run First Aid
+- **Reinstall macOS**, which keeps your files in the normal case
+- Restoring from a **Time Machine** backup
+- **Terminal** and security settings
+
+Back up before repairing or reinstalling, if you still can.
+
+## NVRAM and SMC
+
+NVRAM holds a few startup settings. On Intel Macs, **Option-Command-P-R** at
+startup resets it. Apple silicon manages this itself; a normal restart is all
+you can usefully do.
+
+The **SMC** on Intel Macs manages power, fans and charging. Apple suggests a
+reset for problems such as a battery that will not charge or fans that stay
+fast. The keys differ by model, so follow
+[Apple's steps](https://support.apple.com/en-us/102605). Apple silicon has no
+separate SMC reset.
+
+<Pitfall>
+  Old advice to reset NVRAM and SMC for any problem comes from Intel Macs, and
+  even there it rarely fixes software faults. Find the symptom first.
+</Pitfall>

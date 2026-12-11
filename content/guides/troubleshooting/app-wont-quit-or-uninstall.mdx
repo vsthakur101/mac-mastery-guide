@@ -1,0 +1,84 @@
+---
+title: "This App Won't Quit, or Won't Go Away"
+slug: "app-wont-quit-or-uninstall"
+module: "troubleshooting"
+order: 78
+difficulty: "intermediate"
+summary: "Escalate from Quit to force quit safely, understand the processes that survive, and find the files an app leaves behind."
+commands: ["pgrep", "kill", "lsof", "mdfind", "pkgutil"]
+tags: ["troubleshooting", "processes"]
+related: ["signals-in-depth", "lsof-open-files-and-sockets", "installer-packages-and-pkgutil", "login-and-background-items"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Ask politely first. Each step up gives the app less chance to save your work.
+
+<LessonDiagram
+  title="Escalating, one step at a time"
+  nodes={[
+    ["q", 0, 0, "Quit", "Command-Q"],
+    ["f", 1, 0, "Force quit", "cannot refuse"],
+    ["c", 2, 0, "Still listed?", "check its state"],
+    ["r", 2, 1, "Restart", "last resort", 1],
+  ]}
+  edges={[
+    ["q", "f", "ignored", "A hung app cannot respond to a polite request."],
+    ["f", "c", "survives", "Force quit ends a process without asking it."],
+    ["c", "r", "stuck", "A process waiting inside the kernel may only clear on restart."],
+  ]}
+/>
+
+## Force quit
+
+Press **Option-Command-Escape**, or use Terminal:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "pgrep -fl Example" },
+    { command: "kill 4821" },
+    { command: "kill -9 4821" },
+    { command: "ps -o pid,stat,command -p 4821" },
+  ]}
+/>
+
+Use the number `pgrep` shows. Try plain `kill` before `-9`. In the `stat`
+column, `U` means waiting on something in the kernel, often a disk or network
+volume, and `Z` is a finished process whose parent has not collected it.
+
+If it comes straight back, something is restarting it: look for a LaunchAgent
+or a login item.
+
+## Uninstall it
+
+Use the maker's uninstaller if there is one. Otherwise note the app's
+identifier **before** removing the app:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "osascript -e 'id of app \"TextEdit\"'", output: "com.apple.TextEdit" },
+    { command: "mdfind -name com.example.app" },
+    { command: "pkgutil --pkgs | grep -i example" },
+    { command: "systemextensionsctl list" },
+  ]}
+/>
+
+## Where leftovers live
+
+| In `~/Library` or `/Library` | Holds |
+| --- | --- |
+| `Application Support` | the app's data |
+| `Caches` | files it can rebuild |
+| `Preferences` | settings |
+| `Containers`, `Group Containers` | sandboxed data |
+| `LaunchAgents`, `LaunchDaemons` | background jobs |
+| `PrivilegedHelperTools` | helpers that run as root |
+
+<Pitfall>
+  Move items to the Trash and keep them for a few days. Do not paste an
+  `rm -rf` with a wildcard: a vendor's folder may be shared with other apps you
+  still use.
+</Pitfall>

@@ -1,0 +1,76 @@
+---
+title: "\"Permission Denied\": Which Layer Said No?"
+slug: "permission-denied-troubleshooting"
+module: "troubleshooting"
+order: 80
+difficulty: "advanced"
+summary: "Read the exact error, then check ownership, ACLs, file flags, SIP, privacy permissions and the sandbox in that order."
+commands: ["ls", "id", "chflags", "csrutil", "log"]
+tags: ["troubleshooting", "security"]
+related: ["file-permissions-deep-dive", "acls-on-macos", "system-integrity-protection", "tcc-privacy-permissions", "app-sandbox-and-entitlements"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS has several independent locks. The **wording of the error** tells you
+where to start.
+
+<LessonDiagram
+  title="Two messages, two paths"
+  nodes={[
+    ["e", 0, 0, "Read it", "exact words"],
+    ["pd", 1, 0, "Denied", "Permission denied"],
+    ["own", 2, 0, "Mode and ACL", "owner, groups"],
+    ["np", 0, 1, "Not permitted", "a higher lock", 1],
+    ["hi", 1, 1, "Flags and more", "SIP, TCC, sandbox"],
+  ]}
+  edges={[
+    ["e", "pd", "usually", "Ordinary file permissions most often say this."],
+    ["pd", "own", "check", "Look at the file and every folder above it."],
+    ["e", "np", "or", "Operation not permitted points to something stronger."],
+    ["np", "hi", "check", "sudo does not get past all of these."],
+  ]}
+/>
+
+## Permission denied
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ls -leO@ report.txt" },
+    { command: "ls -lde . .." },
+    { command: "id" },
+  ]}
+/>
+
+You need execute permission on **every folder** in the path, and write
+permission on the folder to create or delete in it. An ACL line saying `deny`
+overrides what the mode bits allow.
+
+## Operation not permitted
+
+| Cause | Clue | Check |
+| --- | --- | --- |
+| Locked file | `uchg` in the listing | `ls -lO` |
+| SIP or sealed system | `restricted`, under `/System` | `csrutil status` |
+| Privacy (TCC) | Desktop, Documents, Mail, backups | System Settings |
+| App sandbox | one app fails, Terminal works | the log |
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "chflags nouchg report.txt" },
+    { command: "csrutil status", output: "System Integrity Protection status: enabled." },
+    { command: "/usr/bin/log show --last 5m --predicate 'eventMessage CONTAINS \"deny(\"'" },
+  ]}
+/>
+
+For privacy refusals, grant the app that is asking, such as your terminal,
+under **Privacy & Security**, then quit and reopen it.
+
+<Pitfall>
+  Do not reach for `sudo chmod -R 777`. It lets every account change the files,
+  it does not touch SIP or privacy permissions, and the old modes are hard to
+  put back.
+</Pitfall>

@@ -1,0 +1,87 @@
+---
+title: "My Mac Is Slow: A Diagnostic Flow"
+slug: "mac-is-slow"
+module: "troubleshooting"
+order: 77
+difficulty: "beginner"
+summary: "Check processor, memory, disk and heat in turn, so you know which one is the bottleneck before you change anything."
+commands: ["top", "memory_pressure", "iostat", "df", "pmset"]
+tags: ["troubleshooting", "performance"]
+related: ["reading-ps-top-activity-monitor", "virtual-memory-and-memory-pressure", "app-nap-and-background-throttling", "login-and-background-items"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+"Slow" has a handful of usual causes. Measure **while it is slow**, and change
+one thing at a time.
+
+<LessonDiagram
+  title="Four things to check, in order"
+  nodes={[
+    ["s", 0, 0, "It is slow", "right now"],
+    ["cpu", 1, 0, "Processor", "who is busy"],
+    ["mem", 2, 0, "Memory", "pressure, swap"],
+    ["disk", 2, 1, "Disk", "space, activity"],
+    ["heat", 1, 1, "Heat", "throttling", 1],
+  ]}
+  edges={[
+    ["s", "cpu", "first", "Look for one process using far more than the rest."],
+    ["cpu", "mem", "if quiet", "A short supply of memory slows everything."],
+    ["mem", "disk", "if fine", "A nearly full or very busy disk stalls programs."],
+    ["disk", "heat", "if fine", "A hot Mac slows itself down on purpose."],
+  ]}
+/>
+
+## Processor
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "top -l 1 -o cpu -n 5 -stats pid,command,cpu,mem" },
+  ]}
+/>
+
+In **Activity Monitor**, the CPU tab shows the same. Just after an update,
+indexing and photo analysis are often busy for a while and then stop.
+
+## Memory
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "memory_pressure -Q" },
+    { command: "sysctl vm.swapusage", output: "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)" },
+  ]}
+/>
+
+Little free memory is normal. What matters is the **pressure** graph turning
+yellow or red, and swap that keeps growing.
+
+## Disk and heat
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "df -h /System/Volumes/Data" },
+    { command: "iostat -w 1 -c 5" },
+    { command: "pmset -g therm" },
+  ]}
+/>
+
+Keep a healthy margin of free space. `pmset -g therm` reports warnings only
+when the system has recorded them.
+
+## If nothing stands out
+
+| Check | Why |
+| --- | --- |
+| A restart | clears a process that has been leaking for weeks |
+| Login items | removes things that start every time |
+| A new user account | separates your settings from the system |
+| Safe mode | separates third-party extensions from macOS |
+
+<Pitfall>
+  Apps that promise to "free up memory" push useful data out of memory, which
+  then has to be read back. Find the process that is using it instead.
+</Pitfall>

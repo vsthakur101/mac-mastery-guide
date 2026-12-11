@@ -161,6 +161,12 @@ const COMMAND_DESCRIPTIONS: Record<string, string> = {
   getopts: "Parse a script's single-letter options.",
   logger: "Write a message to the system log.",
   log: "Search and stream the unified log.",
+  iostat: "Report disk and processor activity.",
+  df: "Show free space on mounted filesystems.",
+  pgrep: "Find processes by name.",
+  chflags: "Change file flags such as the user lock.",
+  nc: "Open or test network connections to a port.",
+  nvram: "Read and change firmware variables.",
 };
 
 // Mirrors docs/02-CONTENT-OUTLINE.md's taxonomy and ordering.
