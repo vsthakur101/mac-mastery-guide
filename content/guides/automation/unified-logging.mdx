@@ -1,0 +1,83 @@
+---
+title: "Unified Logging: Finding the One Line You Need"
+slug: "unified-logging"
+module: "automation"
+order: 76
+difficulty: "intermediate"
+summary: "Search the system log with log show and log stream, narrow it with predicates, and know why some messages are missing or private."
+commands: ["log", "logger"]
+tags: ["logging", "troubleshooting"]
+related: ["packaging-scripts-as-launchagents", "shell-builtins-vs-external-commands", "reading-ps-top-activity-monitor"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Most of macOS writes to one **unified log**, not to separate text files. It is
+huge, so the skill is filtering. Console shows the same data in a window.
+
+<LessonDiagram
+  title="Where messages go"
+  nodes={[
+    ["src", 0, 0, "Programs", "apps and daemons"],
+    ["logd", 1, 0, "logd", "collects them", 1],
+    ["mem", 2, 0, "Memory buffer", "short-lived"],
+    ["disk", 1, 1, "Log store", "kept on disk"],
+    ["you", 2, 1, "log show", "your filter"],
+  ]}
+  edges={[
+    ["src", "logd", "send", "Each message carries a process, a level and often a subsystem."],
+    ["logd", "mem", "holds", "Detailed levels may only ever live in memory."],
+    ["logd", "disk", "saves", "Default messages and errors are written to disk."],
+    ["disk", "you", "read by", "You search the store with a predicate."],
+  ]}
+/>
+
+## Past and present
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "/usr/bin/log show --last 10m --style compact --predicate 'process == \"logger\"'" },
+    { command: "/usr/bin/log stream --level info --predicate 'process == \"Finder\"'" },
+  ]}
+/>
+
+`show` reads history; `stream` follows live until you press Control-C. Always
+give `show` a time limit such as `--last 10m`, or it reads everything.
+
+## Predicates
+
+| Filter by | Example |
+| --- | --- |
+| Program | `process == "logd"` |
+| Component | `subsystem == "com.apple.xpc"` |
+| Text, any case | `eventMessage CONTAINS[c] "denied"` |
+| Level | `messageType == error` |
+
+Join them with `AND`, `OR` and `NOT`. Start with a short time range and one
+process, then widen. `log help predicates` lists the fields.
+
+## Missing information
+
+- Info and debug messages are left out unless you add `--info` or `--debug`,
+  and many are never saved.
+- `<private>` means the program marked that value as private.
+- Old entries are removed over time. Capture soon after the problem happens.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "logger -t demo 'hello from my script'" },
+    { command: "sudo log collect --last 1h --output ~/Desktop/capture.logarchive" },
+  ]}
+/>
+
+`collect` saves a copy to open later. It can contain personal details, so look
+before you send it to anyone.
+
+<Pitfall>
+  zsh has its own `log` command. Terminal switches it off for interactive
+  shells, but a **zsh script** gets the builtin and fails with `too many
+  arguments`. Write `/usr/bin/log` in scripts.
+</Pitfall>

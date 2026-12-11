@@ -1,0 +1,73 @@
+---
+title: "osascript and AppleScript: Driving Apps from the Shell"
+slug: "osascript-and-applescript"
+module: "automation"
+order: 72
+difficulty: "intermediate"
+summary: "Run AppleScript or JavaScript from Terminal, pass it arguments, find what an app can be asked to do, and handle the permission prompt."
+commands: ["osascript", "sdef"]
+tags: ["automation", "scripting"]
+related: ["shortcuts-and-automator", "tcc-privacy-permissions", "robust-shell-scripts"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Shell commands work on files and processes. To ask an **app** to do something,
+send it an Apple event; `osascript` does that from the shell.
+
+<LessonDiagram
+  title="One app asking another"
+  nodes={[
+    ["sh", 0, 0, "osascript", "your script"],
+    ["ev", 1, 0, "Apple event", "a request"],
+    ["tcc", 2, 0, "Permission check", "Automation", 1],
+    ["app", 2, 1, "Target app", "for example Finder"],
+  ]}
+  edges={[
+    ["sh", "ev", "sends", "The script describes what it wants from an app."],
+    ["ev", "tcc", "checked", "macOS checks that the sending app may control the target."],
+    ["tcc", "app", "if allowed", "Only then does the target receive the request."],
+  ]}
+/>
+
+## Run a script
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "osascript -e 'return 6 * 7'", output: "42" },
+    { command: "osascript -l JavaScript -e '6 * 7'", output: "42" },
+    { command: "osascript -e 'on run argv' -e 'return \"Hello \" & item 1 of argv' -e 'end run' world", output: "Hello world" },
+  ]}
+/>
+
+Each `-e` is one line. For anything longer, put the script in a file. Pass
+values as **arguments**, as in the last example, instead of pasting them into
+the script text, where a quote mark could change what runs.
+
+## Talk to an app
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "osascript -e 'tell application \"Finder\" to get name of startup disk'" },
+    { command: "osascript -e 'display notification \"Backup finished\" with title \"backup.sh\"'" },
+    { command: "sdef /System/Applications/Notes.app | less" },
+  ]}
+/>
+
+`sdef` prints an app's **scripting dictionary**: the objects and verbs it
+understands. Script Editor shows the same thing in a friendlier view.
+
+## The permission prompt
+
+The first time one app tries to control another, macOS asks you. The choice is
+stored under **System Settings > Privacy & Security > Automation**. Clicking
+buttons through `System Events` needs **Accessibility** access as well.
+
+<Pitfall>
+  Error `-1743`, not authorised to send Apple events, means that permission was
+  refused. A script that worked in Terminal asks again when something else,
+  such as a code editor, runs it.
+</Pitfall>

@@ -154,6 +154,13 @@ const COMMAND_DESCRIPTIONS: Record<string, string> = {
   mise: "Install and switch versions of languages and tools (third-party).",
   git: "Track changes to files and share them between repositories.",
   docker: "Build and run containers (third-party).",
+  osascript: "Run AppleScript or JavaScript for Automation from the shell.",
+  sdef: "Print an app's scripting dictionary.",
+  shortcuts: "Run and list your shortcuts.",
+  automator: "Run an Automator workflow.",
+  getopts: "Parse a script's single-letter options.",
+  logger: "Write a message to the system log.",
+  log: "Search and stream the unified log.",
 };
 
 // Mirrors docs/02-CONTENT-OUTLINE.md's taxonomy and ordering.

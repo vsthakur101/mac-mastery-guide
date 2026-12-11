@@ -1,0 +1,96 @@
+---
+title: "Writing a Shell Script That Fails Safely"
+slug: "robust-shell-scripts"
+module: "automation"
+order: 74
+difficulty: "intermediate"
+summary: "A script template with a shebang, strict mode, option parsing and cleanup with trap, plus the traps of the bash 3.2 that macOS ships."
+commands: ["bash", "getopts", "trap"]
+tags: ["scripting", "shell"]
+related: ["zsh-vs-bash", "pipes-redirection-file-descriptors", "signals-in-depth", "packaging-scripts-as-launchagents"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+By default a script **keeps going** after a command fails. A few lines at the
+top change that.
+
+<LessonDiagram
+  title="The shape of a safe script"
+  nodes={[
+    ["a", 0, 0, "Read options", "getopts"],
+    ["w", 1, 0, "Temp folder", "mktemp -d"],
+    ["t", 2, 0, "Set the trap", "on EXIT", 1],
+    ["do", 2, 1, "Do the work", "may fail"],
+    ["c", 1, 1, "Clean up", "runs either way"],
+  ]}
+  edges={[
+    ["a", "w", "then", "Reject bad input before creating anything."],
+    ["w", "t", "then", "Arrange cleanup as soon as there is something to clean."],
+    ["t", "do", "runs", "Any failing command now stops the script."],
+    ["do", "c", "on exit", "The trap removes the folder on success or failure."],
+  ]}
+/>
+
+## The template
+
+```bash
+#!/bin/bash
+set -euo pipefail
+
+usage() { echo "usage: ${0##*/} [-n] source dest" >&2; exit 64; }
+
+dry_run=0
+while getopts "n" opt; do
+  case "$opt" in
+    n) dry_run=1 ;;
+    *) usage ;;
+  esac
+done
+shift $((OPTIND - 1))
+[ "$#" -eq 2 ] || usage
+src=$1 dest=$2
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+tar -czf "$work/backup.tar.gz" -C "$src" .
+if [ "$dry_run" -eq 1 ]; then
+  echo "would copy to $dest"
+else
+  mkdir -p "$dest"
+  mv "$work/backup.tar.gz" "$dest/"
+fi
+```
+
+| Line | Effect |
+| --- | --- |
+| `-e` | stop when a command fails |
+| `-u` | an unset variable is an error |
+| `pipefail` | a pipeline fails if any part fails |
+| `"$src"` | quotes keep spaces in names intact |
+
+`-e` has exceptions: a failing command tested by `if`, `while`, `&&` or `||`
+does not stop the script.
+
+## Run and check it
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "chmod +x backup.sh" },
+    { command: "bash -n backup.sh" },
+    { command: "./backup.sh", output: "usage: backup.sh [-n] source dest" },
+    { command: "bash -x backup.sh -n Projects Backups" },
+  ]}
+/>
+
+`-n` checks the syntax without running; `-x` prints each command as it runs.
+`shellcheck`, from Homebrew, finds many mistakes that both miss.
+
+<Pitfall>
+  `/bin/bash` on macOS is version 3.2. It has no associative arrays, and with
+  `-u` even an empty array is an error: `a=(); echo "${a[@]}"` stops with
+  `a[@]: unbound variable`.
+</Pitfall>
