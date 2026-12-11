@@ -1,0 +1,68 @@
+---
+title: "cron vs launchd: Which Scheduler, and When"
+slug: "cron-vs-launchd"
+module: "processes-kernel"
+order: 37
+difficulty: "intermediate"
+summary: "cron still works on macOS, but sleep, permissions, and setup differ. Here is when each one is the sensible choice."
+commands: ["crontab", "launchctl"]
+tags: ["launchd", "scripting"]
+related: ["writing-launchd-jobs", "launchd-why-it-replaced-everything"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS still ships `cron`. Apple's own manual says its functionality has been
+absorbed into [launchd](/guides/launchd-why-it-replaced-everything), which
+is the recommended way to schedule work.
+
+## The big difference: sleep
+
+<LessonDiagram
+  title="A run falls due while the Mac sleeps"
+  nodes={[
+    ["t", 1, 0, "Time is due", "Mac is asleep"],
+    ["c", 0, 1, "cron", "skips that run"],
+    ["i", 1, 1, "StartInterval", "also misses it"],
+    ["l", 2, 1, "Calendar job", "runs after wake", 1],
+  ]}
+  edges={[
+    ["t", "c", "cron", "cron does not go back for jobs that fell due during sleep."],
+    ["t", "i", "interval", "A launchd job using StartInterval misses that firing as well."],
+    ["t", "l", "calendar", "StartCalendarInterval runs on wake, combining several missed times into one run."],
+  ]}
+/>
+
+Neither one runs anything while the Mac is shut down.
+
+## The same job in cron
+
+```bash
+# minute hour day month weekday  command
+30 2 * * * /usr/bin/rsync -a /Users/alice/Projects/ /Users/alice/Backups/Projects/
+```
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "crontab -e" },
+    { command: "crontab -l", output: "30 2 * * * /usr/bin/rsync -a /Users/alice/Projects/ /Users/alice/Backups/Projects/" },
+  ]}
+/>
+
+It is one line against a whole plist, which is the honest appeal.
+
+## Choosing
+
+- Use **launchd** for anything on a Mac you rely on: it handles sleep,
+  logging, restarting, and triggers other than time.
+- Use **cron** when you are carrying a crontab between Unix systems, or for
+  a throwaway schedule on a machine that stays awake.
+
+<Pitfall>
+  In a crontab, an unescaped `%` means "new line", so `date +%F` breaks.
+  Write it as `date +\%F`, or put the command in a script. `cron` jobs that
+  read protected folders may also need Full Disk Access granted to
+  `/usr/sbin/cron`, which is a broad permission to hand out.
+</Pitfall>

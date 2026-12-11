@@ -1,0 +1,77 @@
+---
+title: "lsof: Who Has This File, Port, or Volume Open?"
+slug: "lsof-open-files-and-sockets"
+module: "processes-kernel"
+order: 39
+difficulty: "intermediate"
+summary: "List what a process has open, find the program holding a port, and work out why a disk refuses to eject."
+commands: ["lsof", "diskutil", "kill"]
+tags: ["debugging", "processes"]
+related: ["tracing-syscalls-dtrace-fs-usage", "disk-utilities-deep-dive", "pipes-redirection-file-descriptors"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+In Unix, files, directories, sockets, and pipes are all handled through
+[file descriptors](/guides/pipes-redirection-file-descriptors). `lsof` ("list
+open files") shows who holds what.
+
+## The disk that will not eject
+
+<LessonDiagram
+  title="Why a volume will not unmount"
+  nodes={[
+    ["e", 0, 0, "Eject volume", "diskutil unmount"],
+    ["b", 1, 0, "Refused", "something is busy"],
+    ["l", 1, 1, "lsof", "lists open files", 1],
+    ["p", 0, 1, "The culprit", "quit it or cd away"],
+    ["r", 0, 2, "Unmounted", "safe to unplug"],
+  ]}
+  edges={[
+    ["e", "b", "fails", "The unmount is refused because a file or folder on the volume is in use."],
+    ["b", "l", "ask", "lsof lists every open file on that volume."],
+    ["l", "p", "names", "The output shows which process is holding it."],
+    ["p", "r", "release", "Close it properly, then unmount again."],
+  ]}
+/>
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo lsof /Volumes/Backup", output: "COMMAND  PID  USER  FD  TYPE DEVICE SIZE/OFF NODE NAME\nzsh     5113 alice cwd   DIR   1,18      160    2 /Volumes/Backup" },
+  ]}
+/>
+
+Here the culprit is simply a terminal whose current directory is on the
+disk. `cd ~` there and the eject succeeds.
+
+## Reading the output
+
+The `FD` column says how the item is held: `cwd` is the current directory,
+`txt` is program code, and a number such as `3r` or `4w` is a descriptor
+open for reading or writing.
+
+## Common questions
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "lsof -p 4821" },
+    { command: "lsof -nP -iTCP:3000 -sTCP:LISTEN", output: "COMMAND  PID  USER  FD  TYPE DEVICE SIZE/OFF NODE NAME\nnode    6044 alice 21u IPv6    ...      0t0  TCP *:3000 (LISTEN)" },
+    { command: "lsof +L1" },
+  ]}
+/>
+
+- `-p` lists everything one process has open.
+- `-i` filters network connections; `-nP` skips name lookups so it is fast
+  and shows port numbers.
+- `+L1` finds files that were deleted but are still open, which is why disk
+  space sometimes does not come back until a program quits.
+
+<Pitfall>
+  Without `sudo`, `lsof` only reports your own processes, so an empty result
+  does not prove nothing is using the file. And before you `kill` the process
+  you find, check what it is: ending a backup or a database mid-write can
+  cost data.
+</Pitfall>

@@ -1,0 +1,70 @@
+---
+title: "Virtual Memory: Compression, Swap, and Memory Pressure"
+slug: "virtual-memory-and-memory-pressure"
+module: "processes-kernel"
+order: 32
+difficulty: "intermediate"
+summary: "Why little free RAM is normal, what macOS does as memory gets tight, and why memory pressure is the number to watch."
+commands: ["vm_stat", "memory_pressure", "sysctl"]
+tags: ["memory"]
+related: ["reading-ps-top-activity-monitor", "apple-silicon-vs-intel"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Each process sees its own private **virtual** address space. The kernel
+maps pieces of it, called **pages** (16 KB on Apple Silicon, 4 KB on
+Intel), to physical RAM only when needed. Unused RAM is wasted RAM, so
+macOS happily fills it with cached files.
+
+<LessonDiagram
+  title="What happens as memory gets tight"
+  nodes={[
+    ["a", 0, 0, "App uses memory", "pages allocated"],
+    ["r", 1, 0, "RAM", "physical pages", 1],
+    ["f", 2, 0, "Reclaimed", "cached or purgeable"],
+    ["c", 1, 1, "Compressor", "squeezes idle pages"],
+    ["s", 0, 1, "Swap file", "on the SSD"],
+  ]}
+  edges={[
+    ["a", "r", "allocates", "Memory an app actually touches takes up pages of RAM."],
+    ["r", "f", "discards", "Pages that can be recreated, such as cached file data, are the easiest to reuse."],
+    ["r", "c", "compresses", "Idle pages that cannot be thrown away are compressed in place."],
+    ["c", "s", "swaps out", "If that is still not enough, compressed data is written to swap."],
+  ]}
+/>
+
+- **Compressed memory** trades a little CPU for space, which is usually far
+  cheaper than going to disk.
+- **Purgeable memory** is data an app has marked as safe to throw away, such
+  as a cache it can rebuild.
+- **Swap** lives on the internal disk and is encrypted.
+
+## Looking at it
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "memory_pressure -Q", output: "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 62%" },
+    { command: "sysctl vm.swapusage", output: "vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)" },
+    { command: "vm_stat" },
+  ]}
+/>
+
+`vm_stat` counts pages, so multiply by the page size shown on its first
+line. Watch **Pageouts** and **Swapouts** over time: steadily rising values
+mean the Mac is really short of memory.
+
+## Pressure beats "free"
+
+Activity Monitor's **Memory** tab draws a pressure graph. Green means the
+system is coping, yellow means it is working to keep up, and red means it
+is short enough to hurt. A Mac with almost no free RAM and a green graph is
+fine.
+
+<Pitfall>
+  "Memory cleaner" apps, and routinely running `sudo purge`, throw away
+  caches that macOS then has to read from disk again. They make the free
+  number look better and the Mac slower.
+</Pitfall>

@@ -1,0 +1,84 @@
+---
+title: "launchd, Part 1: One Daemon Instead of init, cron, and inetd"
+slug: "launchd-why-it-replaced-everything"
+module: "processes-kernel"
+order: 35
+difficulty: "intermediate"
+summary: "What launchd does as PID 1, why starting services on demand matters, and the difference between daemons and agents."
+commands: ["launchctl", "ps", "ls"]
+tags: ["launchd", "processes"]
+related: ["writing-launchd-jobs", "cron-vs-launchd", "path-and-environment-variables"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Traditional Unix used several programs to start things: `init` at boot,
+`cron` on a schedule, and `inetd` when a network connection arrived. Since
+Mac OS X 10.4, **launchd** covers all three, and it is the first process the
+kernel starts.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ps -o pid,ppid,comm -p 1", output: "  PID  PPID COMM\n    1     0 /sbin/launchd" },
+  ]}
+/>
+
+## Start on demand
+
+Instead of starting every service at boot, launchd reads a small
+description of each one and waits on its behalf. It can hold a service's
+socket or Mach port before the service exists, and launch it when the first
+message arrives. Boot is quicker, idle services cost nothing, and services
+do not have to be started in a careful order.
+
+<LessonDiagram
+  title="Waiting on behalf of a service"
+  nodes={[
+    ["b", 0, 0, "Boot", "kernel is ready"],
+    ["ld", 1, 0, "launchd", "PID 1, reads plists", 1],
+    ["w", 1, 1, "Watching", "socket, timer or path"],
+    ["e", 0, 1, "Something happens", "request or due time"],
+    ["j", 1, 2, "Job process", "started on demand"],
+  ]}
+  edges={[
+    ["b", "ld", "starts", "The kernel starts launchd as the first user-space process."],
+    ["ld", "w", "registers", "launchd reads each job's property list and notes what should trigger it."],
+    ["e", "w", "triggers", "A connection, a file change, or a scheduled time arrives."],
+    ["w", "j", "launches", "Only now is the job's program started."],
+  ]}
+/>
+
+## Daemons and agents
+
+A **daemon** runs for the whole system, usually as root, even with nobody
+logged in. An **agent** runs inside a particular user's login session and
+can show interface elements.
+
+| Folder | Kind | Who installs there |
+| --- | --- | --- |
+| `/System/Library/LaunchDaemons` | daemons | Apple |
+| `/System/Library/LaunchAgents` | agents | Apple |
+| `/Library/LaunchDaemons` | daemons | administrators, third parties |
+| `/Library/LaunchAgents` | agents, all users | administrators, third parties |
+| `~/Library/LaunchAgents` | agents, one user | you and your apps |
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "launchctl list | head -4", output: "PID\tStatus\tLabel\n-\t0\tcom.apple.SafariHistoryServiceAgent\n1704\t0\tcom.apple.progressd\n-\t0\tcom.apple.enhancedloggingd" },
+    { command: "ls /Library/LaunchDaemons" },
+  ]}
+/>
+
+A `-` in the PID column means the job is loaded but not running, which is
+normal for on-demand jobs.
+
+<Callout type="tip">
+  Even `cron` is now just a launchd job: see
+  `/System/Library/LaunchDaemons/com.vix.cron.plist`, which keeps it running
+  only when there is a crontab to serve.
+</Callout>
+
+Next: [writing your own job](/guides/writing-launchd-jobs).

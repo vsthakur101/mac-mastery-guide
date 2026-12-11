@@ -1,0 +1,87 @@
+---
+title: "App Nap, Power Nap, and Background Throttling"
+slug: "app-nap-and-background-throttling"
+module: "processes-kernel"
+order: 33
+difficulty: "intermediate"
+summary: "Why a hidden app suddenly uses less CPU, how that differs from Power Nap, and how to lower or protect a job's priority yourself."
+commands: ["taskpolicy", "caffeinate", "pmset"]
+tags: ["processes", "power"]
+related: ["reading-ps-top-activity-monitor", "writing-launchd-jobs"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+To save energy, macOS gives less to work you are not looking at. When a
+backgrounded app's CPU use mysteriously drops, this is usually why.
+
+## App Nap
+
+An app can be napped when it is hidden or fully covered, is not playing
+audio, and has not told the system it is doing something important. While
+napping, its CPU and disk priority are lowered and its timers fire less
+often.
+
+<LessonDiagram
+  title="When an app is put to sleep"
+  nodes={[
+    ["v", 0, 0, "In use", "visible or audible"],
+    ["h", 1, 0, "Hidden and quiet", "no activity declared"],
+    ["n", 1, 1, "App Nap", "timers, CPU, I/O cut", 1],
+  ]}
+  edges={[
+    ["v", "h", "you hide it", "You switch away and the app is covered, silent, and not declaring important work."],
+    ["h", "n", "macOS naps", "The system lowers its priority and spaces out its timers."],
+    ["n", "v", "you return", "Bringing it forward restores normal behaviour at once."],
+  ]}
+/>
+
+Activity Monitor's **Energy** tab has an **App Nap** column. Some apps also
+show a **Prevent App Nap** checkbox in Finder's Get Info window.
+
+## Power Nap is something else
+
+**Power Nap** is about a **sleeping Mac**, not a hidden app: the machine
+periodically does light work such as fetching mail or running backups.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "pmset -g | grep powernap", output: " powernap             1" },
+  ]}
+/>
+
+## Setting priority yourself
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "taskpolicy -b ./export-videos.sh" },
+    { command: "taskpolicy -b -p 4821" },
+    { command: "taskpolicy -B -p 4821" },
+  ]}
+/>
+
+`-b` runs a command, or moves an existing process with `-p`, into the
+background band: low CPU and disk priority. On Apple Silicon that keeps it
+on the efficiency cores. `-B` moves it back out.
+
+## Keeping the Mac awake
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "caffeinate -i ./long-download.sh" },
+    { command: "pmset -g assertions" },
+  ]}
+/>
+
+`caffeinate -i` stops the Mac from idle-sleeping until the command ends.
+`pmset -g assertions` shows what is currently keeping it awake.
+
+<Pitfall>
+  Preventing system sleep is not the same as preventing App Nap. A script in
+  a hidden app that runs late or slowly needs the app itself exempted, or
+  should be run as a [launchd job](/guides/writing-launchd-jobs) instead.
+</Pitfall>
