@@ -148,6 +148,12 @@ const COMMAND_DESCRIPTIONS: Record<string, string> = {
   softwareupdate: "List, download, and install Apple software updates.",
   pkgutil: "Inspect installer packages and the receipts they leave.",
   installer: "Install a .pkg package from the command line.",
+  brew: "Install and manage software with Homebrew.",
+  "xcode-select": "Choose which developer tools directory is active.",
+  xcrun: "Find or run a tool from the active developer directory.",
+  mise: "Install and switch versions of languages and tools (third-party).",
+  git: "Track changes to files and share them between repositories.",
+  docker: "Build and run containers (third-party).",
 };
 
 // Mirrors docs/02-CONTENT-OUTLINE.md's taxonomy and ordering.
