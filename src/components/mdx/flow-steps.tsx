@@ -16,7 +16,7 @@ export function FlowSteps({ steps }: { steps: [FlowStep, ...FlowStep[]] }) {
   const [replay, setReplay] = useState(0);
 
   return (
-    <figure className="not-prose my-6 overflow-hidden rounded-lg border bg-card p-4">
+    <figure data-interactive="" className="not-prose my-6 overflow-hidden rounded-lg border bg-card p-4">
       <ol className="space-y-2">
         {steps.map((step, index) => (
           <li key={index}>
@@ -43,9 +43,9 @@ export function FlowSteps({ steps }: { steps: [FlowStep, ...FlowStep[]] }) {
         </button>
         <button
           type="button"
-          className="rounded border px-3 py-1.5 hover:bg-accent disabled:opacity-50"
-          disabled={active === steps.length - 1}
-          onClick={() => setActive((index) => index + 1)}
+          className="rounded border px-3 py-1.5 hover:bg-accent aria-disabled:opacity-50"
+          aria-disabled={active === steps.length - 1}
+          onClick={() => setActive((index) => Math.min(index + 1, steps.length - 1))}
         >
           Next step
         </button>

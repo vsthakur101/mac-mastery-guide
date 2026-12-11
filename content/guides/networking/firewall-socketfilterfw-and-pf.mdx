@@ -1,0 +1,71 @@
+---
+title: "Two Firewalls: Application Firewall and pf"
+slug: "firewall-socketfilterfw-and-pf"
+module: "networking"
+order: 45
+difficulty: "advanced"
+summary: "The firewall in System Settings decides per program; pf filters packets by address and port. Know which one is actually in play."
+commands: ["socketfilterfw", "pfctl"]
+tags: ["networking", "security"]
+related: ["who-is-talking-netstat-nettop", "tcp-ip-stack-on-macos"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS has two separate firewalls. The one in **System Settings > Network >
+Firewall** is the **Application Firewall**: it controls which programs may
+accept incoming connections. **pf**, inherited from BSD, filters packets by
+rules about addresses and ports.
+
+<LessonDiagram
+  title="What an incoming connection meets"
+  nodes={[
+    ["n", 0, 0, "Incoming traffic", "from the network"],
+    ["pf", 1, 0, "pf", "addresses and ports", 1],
+    ["x", 2, 0, "Dropped", "blocked by a rule"],
+    ["alf", 1, 1, "App firewall", "which program?"],
+    ["app", 0, 1, "Your app", "receives it"],
+  ]}
+  edges={[
+    ["n", "pf", "arrives", "If pf is enabled, its packet rules are applied first."],
+    ["pf", "x", "blocked", "A matching block rule discards the packet."],
+    ["pf", "alf", "passed", "The Application Firewall then considers which program is listening."],
+    ["alf", "app", "allowed", "If that program is permitted, the connection goes through."],
+  ]}
+/>
+
+## The Application Firewall
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate", output: "Firewall is enabled. (State = 1)" },
+    { command: "/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode" },
+    { command: "/usr/libexec/ApplicationFirewall/socketfilterfw --listapps" },
+  ]}
+/>
+
+**Stealth mode** makes the Mac stop answering unsolicited probes such as
+pings. It does nothing to outgoing connections.
+
+## pf
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo pfctl -s info" },
+    { command: "sudo pfctl -sr" },
+    { command: "grep anchor /etc/pf.conf", output: "scrub-anchor \"com.apple/*\"\nanchor \"com.apple/*\"\nload anchor \"com.apple\" from \"/etc/pf.anchors/com.apple\"" },
+  ]}
+/>
+
+The stock configuration mostly defines **anchors**, slots where system
+features can add rules. `sudo pfctl -nf myrules.conf` checks a rule file
+without loading it.
+
+<Pitfall>
+  A wrong `pf` rule can cut off all networking, including your own remote
+  session, and macOS updates may overwrite `/etc/pf.conf`. For "stop this app
+  accepting connections", use the Application Firewall.
+</Pitfall>

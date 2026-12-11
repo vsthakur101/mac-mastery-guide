@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 // Editorial, stepped diagram following the diagram-design skill's connector and
 // motion rules: complete when static, orthogonal connectors, at most 8 steps.
@@ -10,9 +11,10 @@ type Edge = [from: string, to: string, label: string, caption: string];
 
 const W = 160;
 const H = 56;
-const GAP_X = 112;
-const GAP_Y = 56;
-const PAD = 24;
+// Tight enough for a three-column diagram to fit one book page.
+const GAP_X = 96;
+const GAP_Y = 36;
+const PAD = 12;
 const HOLD_MS = 1600;
 
 function route(nodes: Node[], edges: Edge[], [from, to]: Edge) {
@@ -52,7 +54,7 @@ function route(nodes: Node[], edges: Edge[], [from, to]: Edge) {
   return { d: `M${x1} ${y1}H${bendX}Q${x2} ${y1} ${x2} ${bendY}V${y2}`, x: (x1 + x2) / 2, y: y1 - 9, anchor: "middle" as const };
 }
 
-const control = "min-h-11 min-w-11 rounded-md border px-3 text-sm hover:bg-accent disabled:opacity-40";
+const control = "min-h-11 min-w-11 rounded-md border px-3 text-sm hover:bg-accent aria-disabled:opacity-40";
 
 export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: Node[]; edges: Edge[] }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -108,6 +110,7 @@ export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: N
   return (
     <motion.figure
       data-lesson-diagram=""
+      data-interactive=""
       onKeyDown={onKeyDown}
       viewport={{ once: true, amount: 0.3 }}
       onViewportEnter={() => {
@@ -125,7 +128,7 @@ export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: N
           role="img"
           aria-labelledby={`${uid}-title ${uid}-desc`}
           className="mx-auto block h-auto w-full"
-          style={{ minWidth: width * 0.78, maxWidth: width }}
+          style={{ minWidth: width * 0.72, maxWidth: width }}
         >
           <title id={`${uid}-title`}>{title}</title>
           <desc id={`${uid}-desc`}>{edges.map((e) => e[3]).join(" ")}</desc>
@@ -141,7 +144,7 @@ export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: N
             const { d, x, y, anchor } = route(nodes, edges, edge);
             const active = step !== null && shown === i + 1;
             const tone = active ? "primary" : "muted-foreground";
-            const labelWidth = edge[2].length * 6.2 + 8;
+            const labelWidth = edge[2].length * 6.6 + 6;
             const labelX = anchor === "middle" ? x - labelWidth / 2 : anchor === "start" ? x - 4 : x - labelWidth + 4;
             return (
               <g key={i} data-diagram-item="" style={dim(i < shown)}>
@@ -166,7 +169,7 @@ export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: N
                   />
                 )}
                 <rect x={labelX} y={y - 10} width={labelWidth} height={14} fill="var(--background)" />
-                <text x={x} y={y} textAnchor={anchor} fontSize={10} className="font-mono" fill={`var(--${tone})`}>
+                <text x={x} y={y} textAnchor={anchor} fontSize={11} className="font-mono" fill={`var(--${tone})`}>
                   {edge[2]}
                 </text>
               </g>
@@ -190,10 +193,10 @@ export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: N
                   stroke={focal || arriving ? "var(--primary)" : "var(--border)"}
                   strokeWidth={arriving ? 2.5 : 1}
                 />
-                <text x={x + W / 2} y={y + 24} textAnchor="middle" fontSize={13} fontWeight={600} fill="var(--foreground)">
+                <text x={x + W / 2} y={y + 24} textAnchor="middle" fontSize={14} fontWeight={600} fill="var(--foreground)">
                   {name}
                 </text>
-                <text x={x + W / 2} y={y + 42} textAnchor="middle" fontSize={10} className="font-mono" fill="var(--muted-foreground)">
+                <text x={x + W / 2} y={y + 42} textAnchor="middle" fontSize={10.5} className="font-mono" fill="var(--muted-foreground)">
                   {sub}
                 </text>
               </g>
@@ -207,10 +210,10 @@ export function LessonDiagram({ title, nodes, edges }: { title: string; nodes: N
           <button type="button" className={control} onClick={() => (running ? setPlaying(false) : play())}>
             {running ? "Pause" : "Play"}
           </button>
-          <button type="button" className={control} disabled={shown === 0} onClick={() => goTo(shown - 1)}>
+          <button type="button" className={control} aria-disabled={shown === 0} onClick={() => goTo(shown - 1)}>
             Previous
           </button>
-          <button type="button" className={control} disabled={shown === total} onClick={() => goTo(shown + 1)}>
+          <button type="button" className={control} aria-disabled={shown === total} onClick={() => goTo(shown + 1)}>
             Next
           </button>
           <button type="button" className={control} onClick={() => { setStep(0); setPlaying(true); }}>

@@ -1,0 +1,64 @@
+---
+title: "Who Is Talking to What: netstat, nettop, and lsof -i"
+slug: "who-is-talking-netstat-nettop"
+module: "networking"
+order: 43
+difficulty: "intermediate"
+summary: "List listening ports and open connections, trace each one to its program, and watch per-process traffic live."
+commands: ["netstat", "nettop", "lsof"]
+tags: ["networking", "debugging"]
+related: ["lsof-open-files-and-sockets", "firewall-socketfilterfw-and-pf"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A connection is a **socket**: a local address and port, usually paired with
+a remote one, owned by a process.
+
+<LessonDiagram
+  title="Following a connection to its owner"
+  nodes={[
+    ["p", 0, 0, "Process", "your program"],
+    ["s", 1, 0, "Socket", "local and remote ports", 1],
+    ["r", 2, 0, "Remote host", "address and port"],
+    ["t", 1, 1, "Monitoring tools", "netstat, lsof, nettop"],
+  ]}
+  edges={[
+    ["p", "s", "owns", "A program holds a socket as one of its file descriptors."],
+    ["s", "r", "connects", "The socket carries data to a port on another machine."],
+    ["t", "s", "reads", "The tools report each socket and, with it, the owning process."],
+  ]}
+/>
+
+## What is listening
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "lsof -nP -iTCP -sTCP:LISTEN", output: "COMMAND  PID  USER  FD  TYPE DEVICE SIZE/OFF NODE NAME\nnode    6044 alice 21u IPv6    ...      0t0  TCP *:3000 (LISTEN)\npostgres 702 alice  7u IPv4    ...      0t0  TCP 127.0.0.1:5432 (LISTEN)" },
+    { command: "netstat -anv -p tcp | grep LISTEN" },
+  ]}
+/>
+
+Read the address carefully. `127.0.0.1` accepts connections only from this
+Mac. `*` accepts them on every interface, including the network.
+
+## What is connected
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "lsof -nP -iTCP -sTCP:ESTABLISHED" },
+    { command: "nettop -P" },
+  ]}
+/>
+
+`nettop` is a live view of bytes in and out; `-P` gives one line per
+process. Press `q` to quit.
+
+<Pitfall>
+  On macOS, `netstat -p` means **protocol**, not "show the program" as it
+  does on Linux. The `-v` flag is what adds the process column. Without
+  `sudo`, `lsof` shows only your own processes.
+</Pitfall>

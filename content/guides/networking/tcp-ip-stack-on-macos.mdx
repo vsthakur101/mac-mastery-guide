@@ -1,0 +1,70 @@
+---
+title: "The TCP/IP Stack on macOS: Interfaces, Routes, and Names"
+slug: "tcp-ip-stack-on-macos"
+module: "networking"
+order: 40
+difficulty: "beginner"
+summary: "The path a connection takes on a Mac: a name is resolved, a route is chosen, and an interface sends the packets."
+commands: ["ipconfig", "route", "netstat", "ping"]
+tags: ["networking"]
+related: ["network-interfaces-and-locations", "dns-deep-dive", "xnu-mach-plus-bsd"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+The networking code lives in the BSD part of [XNU](/guides/xnu-mach-plus-bsd).
+It is layered: an **interface** moves frames over Wi-Fi or Ethernet, **IP**
+addresses and routes packets, **TCP** or **UDP** delivers them to a port,
+and your app speaks its own protocol on top.
+
+<LessonDiagram
+  title="What it takes to reach a website"
+  nodes={[
+    ["a", 0, 0, "Application", "wants example.com"],
+    ["d", 1, 0, "Name resolution", "name to address"],
+    ["r", 1, 1, "Routing table", "which way out?", 1],
+    ["i", 0, 1, "Interface", "for example en0"],
+    ["g", 0, 2, "Gateway", "your router"],
+  ]}
+  edges={[
+    ["a", "d", "look up", "The app asks the system to turn a name into an address."],
+    ["d", "r", "address", "With an address in hand, the kernel looks for a matching route."],
+    ["r", "i", "chooses", "The route names the interface to leave by."],
+    ["i", "g", "sends", "Anything outside the local network is handed to the router."],
+  ]}
+/>
+
+## Your address and your way out
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ipconfig getifaddr en0", output: "192.168.1.23" },
+    { command: "route -n get default", output: "   route to: default\n    gateway: 192.168.1.1\n  interface: en0" },
+    { command: "netstat -rn -f inet" },
+  ]}
+/>
+
+The **default route** is where packets go when nothing more specific
+matches. `netstat -rn` prints the whole table.
+
+## Testing layer by layer
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ping -c 3 192.168.1.1" },
+    { command: "ping -c 3 1.1.1.1" },
+    { command: "ping -c 3 example.com" },
+  ]}
+/>
+
+Work outward. If the router answers but a public address does not, the
+problem is beyond your network. If the address works and the name does
+not, look at [DNS](/guides/dns-deep-dive).
+
+<Callout type="tip">
+  Some hosts and firewalls drop `ping` on purpose, so silence from one
+  machine is a clue, not proof that it is down.
+</Callout>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 // An animated directory tree for filesystem-heavy guides — see
 // docs/05-COMPONENT-SPEC.md. The spec's original sketch only had a `root`
@@ -26,7 +27,7 @@ export function FileTreeAnimated({
   expandedByDefault?: string[];
 }) {
   return (
-    <div className="my-6 rounded-lg border p-4 font-mono text-sm">
+    <div data-interactive="" className="my-6 rounded-lg border p-4 font-mono text-sm">
       <p className="mb-2 text-muted-foreground">{root}</p>
       <TreeLevel
         entries={tree}

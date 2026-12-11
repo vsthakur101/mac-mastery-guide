@@ -12,8 +12,9 @@ import {
 } from "@/db/schema";
 import { LOCAL_USER_ID } from "@/db/local-user";
 import { guides as compiledGuides } from "../../../../.velite";
-import { MDXContent } from "@/components/mdx/mdx-content";
+import { renderMDXBlocks } from "@/components/mdx/mdx-content";
 import { GuideActions } from "@/components/site/guide-actions";
+import { BookReader } from "@/components/book/book-reader";
 
 export function generateStaticParams() {
   return compiledGuides
@@ -57,7 +58,6 @@ async function GuideBody({ params }: { params: Promise<{ slug: string }> }) {
       order: guidesTable.order,
       difficulty: guidesTable.difficulty,
       readingTimeMinutes: guidesTable.readingTimeMinutes,
-      categoryId: guidesTable.categoryId,
       categoryTitle: categories.title,
       categorySlug: categories.slug,
       bookmarked: bookmarks.userId,
@@ -83,7 +83,7 @@ async function GuideBody({ params }: { params: Promise<{ slug: string }> }) {
 
   if (!row) notFound();
 
-  const [related, moduleGuides] = await Promise.all([
+  const [related, syllabus] = await Promise.all([
     db
       .select({
         slug: guidesTable.slug,
@@ -94,111 +94,76 @@ async function GuideBody({ params }: { params: Promise<{ slug: string }> }) {
       .innerJoin(guidesTable, eq(guideRelated.relatedGuideId, guidesTable.id))
       .where(eq(guideRelated.guideId, row.id)),
     db
-      .select({ slug: guidesTable.slug, title: guidesTable.title })
+      .select({ slug: guidesTable.slug })
       .from(guidesTable)
-      .where(eq(guidesTable.categoryId, row.categoryId))
-      .orderBy(asc(guidesTable.order)),
+      .innerJoin(categories, eq(guidesTable.categoryId, categories.id))
+      .where(eq(guidesTable.status, "published"))
+      .orderBy(asc(categories.order), asc(guidesTable.order)),
   ]);
 
-  const indexInModule = moduleGuides.findIndex((g) => g.slug === slug);
-  const prevGuide = indexInModule > 0 ? moduleGuides[indexInModule - 1] : null;
-  const nextGuide =
-    indexInModule >= 0 && indexInModule < moduleGuides.length - 1
-      ? moduleGuides[indexInModule + 1]
-      : null;
+  const at = syllabus.findIndex((g) => g.slug === slug);
+  const contents = "/?view=contents";
+  const previousHref = at > 0 ? `/guides/${syllabus[at - 1].slug}` : contents;
+  const nextHref = at >= 0 && at < syllabus.length - 1 ? `/guides/${syllabus[at + 1].slug}` : contents;
+
+  const body = renderMDXBlocks(compiled.code);
+  const blocks = [
+    <header key="title">
+      <p className="eyebrow">
+        {String(row.order).padStart(2, "0")} /{" "}
+        <Link href={`/modules/${row.categorySlug}`}>{row.categoryTitle}</Link>
+      </p>
+      <h1>{row.title}</h1>
+      <p className="font-sans text-sm text-muted-foreground">
+        {row.difficulty} · {row.readingTimeMinutes} min read
+      </p>
+    </header>,
+    ...body.blocks,
+  ];
+  const kinds = ["heading" as const, ...body.kinds];
+
+  if (related.length > 0) {
+    blocks.push(
+      <aside key="related" className="border-t pt-4">
+        <h2>See also</h2>
+        <ul>
+          {related.map((guide) => (
+            <li key={guide.slug}>
+              <Link href={`/guides/${guide.slug}`}>{guide.title}</Link>
+              <span className="block text-sm text-muted-foreground">{guide.summary}</span>
+            </li>
+          ))}
+        </ul>
+      </aside>,
+    );
+    kinds.push("block");
+  }
 
   return (
-    <article className="mx-auto max-w-3xl px-6 py-10">
-      <nav className="text-sm text-muted-foreground">
-        <Link href="/" className="hover:text-foreground">
-          Home
-        </Link>
-        {" / "}
-        <Link
-          href={`/modules/${row.categorySlug}`}
-          className="hover:text-foreground"
-        >
-          {row.categoryTitle}
-        </Link>
-        {" / "}
-        <span>{row.title}</span>
-      </nav>
-
-      <div className="prose dark:prose-invert mt-4 max-w-none">
-        <h1>{row.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {row.difficulty} · {row.readingTimeMinutes} min read
-        </p>
-      </div>
-
-      <div className="print-hidden mt-4">
-        <GuideActions
-          slug={slug}
-          bookmarked={row.bookmarked != null}
-          read={row.readStatus === "read"}
-        />
-      </div>
-
-      <div className="prose dark:prose-invert mt-6 max-w-none">
-        <MDXContent code={compiled.code} />
-      </div>
-
-      {related.length > 0 && (
-        <div className="mt-10 border-t pt-6">
-          <h2 className="text-lg font-semibold">See also</h2>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {related.map((guide) => (
-              <li key={guide.slug}>
-                <Link
-                  href={`/guides/${guide.slug}`}
-                  className="block rounded-lg border px-4 py-3 hover:bg-muted"
-                >
-                  <div className="font-medium">{guide.title}</div>
-                  <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
-                    {guide.summary}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
+    <BookReader
+      key={slug}
+      slug={slug}
+      chapter={row.order}
+      blocks={blocks}
+      kinds={kinds}
+      previousHref={previousHref}
+      nextHref={nextHref}
+      heading={
+        <div className="book-bar print-hidden">
+          <Link href={contents} className="book-button">
+            Contents
+          </Link>
+          <GuideActions
+            slug={slug}
+            bookmarked={row.bookmarked != null}
+            read={row.readStatus === "read"}
+          />
         </div>
-      )}
-
-      {(prevGuide || nextGuide) && (
-        <div className="print-hidden mt-8 flex items-center justify-between gap-4 border-t pt-6 text-sm">
-          {prevGuide ? (
-            <Link
-              href={`/guides/${prevGuide.slug}`}
-              className="min-w-0 hover:text-foreground"
-            >
-              <div className="text-xs text-muted-foreground">← Previous</div>
-              <div className="truncate font-medium">{prevGuide.title}</div>
-            </Link>
-          ) : (
-            <span />
-          )}
-          {nextGuide && (
-            <Link
-              href={`/guides/${nextGuide.slug}`}
-              className="min-w-0 text-right hover:text-foreground"
-            >
-              <div className="text-xs text-muted-foreground">Next →</div>
-              <div className="truncate font-medium">{nextGuide.title}</div>
-            </Link>
-          )}
-        </div>
-      )}
-    </article>
+      }
+    />
   );
 }
 
 function GuideSkeleton() {
-  return (
-    <div className="mx-auto max-w-3xl space-y-4 px-6 py-10">
-      <div className="h-4 w-24 animate-pulse rounded bg-accent" />
-      <div className="h-8 w-2/3 animate-pulse rounded bg-accent" />
-      <div className="h-4 w-full animate-pulse rounded bg-accent/60" />
-      <div className="h-4 w-full animate-pulse rounded bg-accent/60" />
-    </div>
-  );
+  return <div className="book-stage" aria-busy="true" />;
 }

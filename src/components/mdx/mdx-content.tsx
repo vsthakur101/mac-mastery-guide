@@ -1,5 +1,7 @@
 import * as runtime from "react/jsx-runtime";
-import type { ComponentType } from "react";
+import { Children, isValidElement, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import Link from "next/link";
+import type { BlockKind } from "@/components/book/paginate";
 import { Callout, Pitfall } from "./callout";
 import { Terminal } from "./terminal";
 import { Mermaid } from "./mermaid";
@@ -21,7 +23,14 @@ import { FlowSteps } from "./flow-steps";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type MDXComponentMap = Record<string, ComponentType<any>>;
 
+// Cross-links between guides use client navigation, so the reader keeps its
+// place in history.
+function MDXLink({ href = "", ...props }: ComponentProps<"a">) {
+  return href.startsWith("/") ? <Link href={href} {...props} /> : <a href={href} {...props} />;
+}
+
 const sharedComponents: MDXComponentMap = {
+  a: MDXLink,
   Callout,
   Pitfall,
   Terminal,
@@ -35,9 +44,33 @@ const sharedComponents: MDXComponentMap = {
   FlowSteps,
 };
 
-function useMDXComponent(code: string): ComponentType<{ components?: MDXComponentMap }> {
+function compileMDX(code: string): ComponentType<{ components?: MDXComponentMap }> {
   const fn = new Function(code);
   return fn({ ...runtime }).default;
+}
+
+function textOf(node: ReactNode): string {
+  if (typeof node === "string") return node;
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  return isValidElement<{ children?: ReactNode }>(node) ? textOf(node.props.children) : "";
+}
+
+// The guide as a list of top-level blocks, for the book reader to paginate.
+// Headings, and lines ending in a colon, stay with whatever follows them.
+export function renderMDXBlocks(code: string) {
+  const Component = compileMDX(code) as (props: { components: MDXComponentMap }) => ReactNode;
+  const tree = Component({ components: sharedComponents });
+  const nodes =
+    isValidElement<{ children?: ReactNode }>(tree) && tree.type === runtime.Fragment
+      ? Children.toArray(tree.props.children)
+      : [tree];
+  const blocks = nodes.filter((node) => typeof node !== "string" || node.trim() !== "");
+  const kinds = blocks.map((node): BlockKind => {
+    if (!isValidElement(node)) return "block";
+    if (typeof node.type === "string" && /^h[1-6]$/.test(node.type)) return "heading";
+    return node.type === "p" && textOf(node).trimEnd().endsWith(":") ? "heading" : "block";
+  });
+  return { blocks, kinds };
 }
 
 export function MDXContent({
@@ -47,7 +80,7 @@ export function MDXContent({
   code: string;
   components?: MDXComponentMap;
 }) {
-  const Component = useMDXComponent(code);
+  const Component = compileMDX(code);
   // This is a Server Component rendered once per request, not a reactive
   // client component re-rendering on state changes, so a fresh function
   // reference each call has no "lost state" consequence — the lint rule

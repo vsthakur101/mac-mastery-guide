@@ -2,10 +2,9 @@ import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 const STYLES = {
-  tip: "border-sky-500/40 bg-sky-500/10 text-sky-900 dark:text-sky-100",
-  warning:
-    "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100",
-  pitfall: "border-red-500/40 bg-red-500/10 text-red-900 dark:text-red-100",
+  tip: "border-primary bg-primary/8",
+  warning: "border-amber-600 bg-amber-600/10",
+  pitfall: "border-destructive bg-destructive/10",
 } as const;
 
 const LABELS = {
@@ -24,11 +23,11 @@ export function Callout({
   return (
     <div
       className={cn(
-        "my-6 rounded-lg border px-4 py-3 text-sm leading-relaxed",
+        "my-6 border-l-4 px-4 py-3 text-[0.92em] leading-relaxed",
         STYLES[type],
       )}
     >
-      <p className="mb-1 text-xs font-semibold tracking-wide uppercase opacity-80">
+      <p className="mb-1 font-sans text-xs font-semibold tracking-wide uppercase opacity-80">
         {LABELS[type]}
       </p>
       <div className="[&>p]:m-0">{children}</div>

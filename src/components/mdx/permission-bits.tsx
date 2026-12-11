@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 // The interactive rwx/octal visualizer for Module 2's permission guides —
 // see docs/05-COMPONENT-SPEC.md. `initial` is a 9-character rwx string like
@@ -45,7 +46,7 @@ export function PermissionBits({ initial = "rwxr-xr-x" }: { initial?: string }) 
   const octal = toOctal(bits);
 
   return (
-    <div className="my-6 rounded-lg border p-4">
+    <div data-interactive="" className="my-6 rounded-lg border p-4">
       <div className="grid grid-cols-3 gap-4 text-center">
         {GROUPS.map((groupName, g) => (
           <div key={groupName}>

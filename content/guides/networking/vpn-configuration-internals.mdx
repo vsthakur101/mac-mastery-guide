@@ -1,0 +1,78 @@
+---
+title: "VPN Internals: scutil --nc, Tunnels, and Profiles"
+slug: "vpn-configuration-internals"
+module: "networking"
+order: 46
+difficulty: "advanced"
+summary: "What a VPN changes on a Mac, how to control it with scutil, where its settings come from, and how to tell full from split tunneling."
+commands: ["scutil", "route", "ifconfig"]
+tags: ["networking", "vpn"]
+related: ["tcp-ip-stack-on-macos", "dns-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A VPN adds a virtual interface, usually named `utun` plus a number, and
+changes routes and DNS rules so that some or all traffic goes into it.
+There it is encrypted and sent to the VPN server over your ordinary
+connection.
+
+<LessonDiagram
+  title="Where traffic goes with a VPN"
+  nodes={[
+    ["a", 0, 0, "Application", "normal traffic"],
+    ["r", 1, 0, "Routing table", "full or split", 1],
+    ["d", 2, 0, "Ordinary interface", "direct, if split"],
+    ["t", 1, 1, "utun interface", "the tunnel"],
+    ["s", 0, 1, "VPN server", "decrypts, forwards"],
+  ]}
+  edges={[
+    ["a", "r", "sends", "Apps send traffic as usual and need not know about the VPN."],
+    ["r", "t", "matched", "Routes that belong to the VPN point into the tunnel interface."],
+    ["r", "d", "otherwise", "With split tunneling, everything else leaves directly."],
+    ["t", "s", "encrypted", "Tunneled data is encrypted and carried to the server."],
+  ]}
+/>
+
+## Controlling it
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "scutil --nc list" },
+    { command: "scutil --nc status \"Work VPN\"" },
+    { command: "scutil --nc start \"Work VPN\"" },
+    { command: "scutil --nc stop \"Work VPN\"" },
+  ]}
+/>
+
+Some third-party VPN apps do not show up here, or can only be started from
+their own app.
+
+## Full or split?
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "route -n get default | grep interface", output: "  interface: utun4" },
+    { command: "route -n get 10.20.0.5" },
+  ]}
+/>
+
+If the default route uses a `utun` interface, everything is tunneled. If it
+uses `en0` but a company address resolves to `utun`, the tunnel is split.
+Not every `utun` is a VPN; system services create them too.
+
+## Where the settings come from
+
+You add a VPN by hand under **System Settings > VPN**, through a vendor's
+app, or with a **configuration profile**, a `.mobileconfig` file often sent
+by an employer. Built-in types include IKEv2, IPsec, and L2TP. The results
+are stored in property lists under `/Library/Preferences`.
+
+<Pitfall>
+  A configuration profile can change far more than VPN settings, including
+  trusted certificates. Install one only from a source you trust, and do not
+  edit the stored property lists by hand.
+</Pitfall>

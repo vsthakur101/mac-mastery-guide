@@ -16,6 +16,7 @@ async function getGuideRef(guideSlug: string) {
 }
 
 function revalidateGuide(guideSlug: string, categorySlug: string) {
+  revalidatePath("/");
   revalidatePath(`/guides/${guideSlug}`);
   revalidatePath(`/modules/${categorySlug}`);
   revalidatePath("/progress");

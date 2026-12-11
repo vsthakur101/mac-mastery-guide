@@ -4,7 +4,8 @@
 // docs/05-COMPONENT-SPEC.md. Props are unchanged from Phase 1 (plus the new
 // `mode`/`copyable` options), so Phase 1 guide content keeps working as-is.
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 import { FlowTransfer, type FlowStep } from "./flow-steps";
 
 type Step = { command: string; output?: string; flow?: FlowStep };
@@ -52,16 +53,13 @@ export function Terminal({
   }
 
   return (
-    <div className="my-6 overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 text-sm shadow-sm">
-      <div className="flex items-center gap-1.5 border-b border-neutral-800 px-3 py-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
-        <span className="h-2.5 w-2.5 rounded-full bg-yellow-500/70" />
-        <span className="h-2.5 w-2.5 rounded-full bg-green-500/70" />
-      </div>
-      <div key={replay} className="space-y-2 px-4 py-3 font-mono text-neutral-200">
-        {steps.slice(0, shown).map((step, i) => (
+    <div data-interactive="" data-terminal="" className="my-6 overflow-hidden rounded bg-[var(--cover)] text-sm">
+      <div key={replay} className="space-y-2 px-4 py-3 font-mono text-[#f9ebcd]">
+        {/* Later steps are laid out invisibly so advancing never moves the page. */}
+        {steps.map((step, i) => (
           <TerminalLine
-            key={i}
+            key={`${i}-${i < shown}`}
+            pending={i >= shown}
             prompt={prompt}
             step={step}
             // Only the most-recently-revealed line types out; earlier ones
@@ -75,23 +73,23 @@ export function Terminal({
         ))}
       </div>
       {!reducedMotion && steps.length > 0 && (
-        <div className="print-hidden flex border-t border-neutral-800 text-xs text-neutral-400">
+        <div className="print-hidden flex border-t border-white/15 font-sans text-xs text-[#d8dcc3]">
           <button
             type="button"
             onClick={() => {
               setVisibleCount(1);
               setReplay((count) => count + 1);
             }}
-            className="px-4 py-2 hover:bg-neutral-900 hover:text-neutral-200"
+            className="min-h-10 px-4 py-2 hover:bg-white/10"
           >
             Replay
           </button>
           {mode === "step" && (
             <button
               type="button"
-              disabled={done}
-              onClick={() => setVisibleCount((count) => count + 1)}
-              className="px-4 py-2 hover:bg-neutral-900 hover:text-neutral-200 disabled:opacity-50"
+              aria-disabled={done}
+              onClick={() => setVisibleCount((count) => Math.min(count + 1, steps.length))}
+              className="min-h-10 px-4 py-2 hover:bg-white/10 aria-disabled:opacity-50"
             >
               Next step →
             </button>
@@ -110,6 +108,7 @@ function TerminalLine({
   copyable,
   copied,
   onCopy,
+  pending,
 }: {
   prompt: string;
   step: Step;
@@ -118,14 +117,17 @@ function TerminalLine({
   copyable: boolean;
   copied: boolean;
   onCopy: () => void;
+  pending: boolean;
 }) {
   const typedCommand = useTypedText(step.command, animate);
   const [flowReplay, setFlowReplay] = useState(0);
-  const complete = !animate || typedCommand.length === step.command.length;
+  const complete = !pending && (!animate || typedCommand.length === step.command.length);
 
   return (
     <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+      className={pending ? "invisible" : undefined}
+      aria-hidden={pending || undefined}
+      initial={reducedMotion || pending ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
     >
@@ -146,27 +148,20 @@ function TerminalLine({
           <button
             type="button"
             onClick={onCopy}
-            className="shrink-0 text-xs text-neutral-500 opacity-0 transition-opacity group-hover:opacity-100 hover:text-neutral-300"
+            className="shrink-0 text-xs text-[#a9b99d] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
           >
             {copied ? "Copied" : "Copy"}
           </button>
         )}
       </div>
-      <AnimatePresence>
-        {step.output && complete && (
-          <motion.pre
-            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="mt-1 overflow-hidden whitespace-pre-wrap text-neutral-400"
-          >
-            {step.output}
-          </motion.pre>
-        )}
-      </AnimatePresence>
-      {step.flow && complete && (
-        <figure className="not-prose my-3 rounded-md border bg-card p-3 font-sans text-card-foreground">
-          <FlowTransfer step={step.flow} active replay={flowReplay} />
+      {step.output && (
+        <pre className={`mt-1 whitespace-pre-wrap text-[#d8dcc3] ${complete ? "" : "invisible"}`}>
+          {step.output}
+        </pre>
+      )}
+      {step.flow && (
+        <figure className={`not-prose my-3 rounded-md border bg-card p-3 font-sans text-card-foreground ${complete ? "" : "invisible"}`}>
+          <FlowTransfer step={step.flow} active={complete} replay={flowReplay} />
           <figcaption className="mt-2 text-xs text-muted-foreground">
             {step.flow.description}
           </figcaption>

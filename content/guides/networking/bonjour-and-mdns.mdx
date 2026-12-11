@@ -1,0 +1,68 @@
+---
+title: "Bonjour and mDNS: Discovery with No Setup"
+slug: "bonjour-and-mdns"
+module: "networking"
+order: 50
+difficulty: "intermediate"
+summary: "How printers, shares, and .local names are found without a server, how to browse them with dns-sd, and why discovery sometimes fails."
+commands: ["dns-sd", "scutil"]
+tags: ["networking", "dns"]
+related: ["dns-deep-dive", "file-sharing-smb-nfs-afp"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**Bonjour** is Apple's name for two ideas: **multicast DNS**, where devices
+answer name questions themselves instead of a server, and **DNS service
+discovery**, where they advertise what they offer.
+
+<LessonDiagram
+  title="Finding a printer with no setup"
+  nodes={[
+    ["p", 0, 0, "Printer", "offers a service"],
+    ["n", 1, 0, "Local network", "multicast, port 5353", 1],
+    ["m", 2, 0, "Your Mac", "browses by type"],
+    ["c", 2, 1, "Connection", "straight to printer"],
+  ]}
+  edges={[
+    ["p", "n", "announces", "The printer announces its name and service type to the local network."],
+    ["m", "n", "browses", "Your Mac asks who offers a printing service."],
+    ["n", "m", "answers", "The reply gives the name, and then the host and port."],
+    ["m", "c", "connects", "The Mac connects to the printer directly."],
+  ]}
+/>
+
+## Browsing yourself
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "scutil --get LocalHostName", output: "alices-macbook" },
+    { command: "dns-sd -B _ssh._tcp local." },
+    { command: "dns-sd -L \"nas\" _ssh._tcp local." },
+    { command: "dns-sd -G v4 nas.local" },
+    { command: "dns-sd -R \"Dev Server\" _http._tcp . 8000" },
+  ]}
+/>
+
+`-B` browses a type, `-L` looks up one instance, `-G` resolves a name, and
+`-R` advertises a service of your own. Each keeps running until you press
+Ctrl-C. Common types include `_ipp._tcp` for printers and `_smb._tcp` for
+file shares.
+
+## AirDrop
+
+AirDrop adds two steps in front: Bluetooth to notice nearby devices, then a
+direct peer-to-peer Wi-Fi link (the `awdl0` interface), so no shared
+network is needed.
+
+## When things vanish
+
+<Pitfall>
+  Multicast stays on the local network. Guest Wi-Fi that isolates clients, a
+  separate network segment, or many VPNs will stop discovery even though the
+  internet works. On recent macOS, an app also needs your permission to
+  access the local network: check **System Settings > Privacy & Security >
+  Local Network**.
+</Pitfall>

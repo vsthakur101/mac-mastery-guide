@@ -1,0 +1,94 @@
+---
+title: "SSH Deep Dive: Keys, the Agent, Config, and Port Forwarding"
+slug: "ssh-deep-dive"
+module: "networking"
+order: 47
+difficulty: "intermediate"
+summary: "Create keys, keep the passphrase in your keychain, shorten commands with ~/.ssh/config, and forward ports in three directions."
+commands: ["ssh", "ssh-keygen", "ssh-add"]
+tags: ["networking", "security"]
+related: ["launchd-why-it-replaced-everything", "file-permissions-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+SSH gives you an encrypted channel to another machine. With **keys**, you
+prove who you are by holding a private file, and no password crosses the
+network.
+
+## Keys and the agent
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ssh-keygen -t ed25519 -C alice@macbook" },
+    { command: "ssh-copy-id alice@server.example.com" },
+    { command: "ssh-add --apple-use-keychain ~/.ssh/id_ed25519" },
+    { command: "ssh-add -l" },
+  ]}
+/>
+
+Give the key a passphrase. The **agent** holds the unlocked key so you do
+not retype it, `launchd` provides the agent on macOS, and
+`--apple-use-keychain` saves the passphrase in your keychain. Only the
+`.pub` file ever goes to a server.
+
+## The config file
+
+```
+# ~/.ssh/config
+Host web
+  HostName server.example.com
+  User alice
+  IdentityFile ~/.ssh/id_ed25519
+  AddKeysToAgent yes
+  UseKeychain yes
+
+Host internal
+  HostName 10.0.0.12
+  ProxyJump web
+```
+
+Now `ssh web` is enough, and `ssh internal` hops through `web`
+automatically. `ssh -G web` prints the settings that would apply. If you
+share this file with Linux, add `IgnoreUnknown UseKeychain` at the top.
+
+## Port forwarding
+
+<LessonDiagram
+  title="Local port forwarding"
+  nodes={[
+    ["b", 0, 0, "Browser", "localhost:8080"],
+    ["c", 1, 0, "ssh client", "listens on your Mac", 1],
+    ["s", 1, 1, "SSH server", "remote machine"],
+    ["d", 0, 1, "Private service", "port 80 on the server"],
+  ]}
+  edges={[
+    ["b", "c", "connects", "You open a port on your own Mac."],
+    ["c", "s", "encrypted", "ssh carries the bytes through the encrypted connection."],
+    ["s", "d", "forwards", "The server connects to the service from its side."],
+  ]}
+/>
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ssh -N -L 8080:localhost:80 web" },
+    { command: "ssh -N -R 9000:localhost:3000 web" },
+    { command: "ssh -N -D 1080 web" },
+  ]}
+/>
+
+- `-L` (local) brings a remote service to your Mac.
+- `-R` (remote) offers a service on your Mac to the server.
+- `-D` (dynamic) makes a SOCKS proxy that sends chosen apps through the
+  server.
+
+`-N` means run no remote command.
+
+<Pitfall>
+  Never copy a private key to a server or paste it anywhere, and treat a
+  "host key has changed" warning seriously. Confirm why it changed before
+  removing the old entry from `known_hosts`.
+</Pitfall>

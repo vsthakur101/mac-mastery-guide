@@ -1,0 +1,76 @@
+---
+title: "Wi-Fi from the Command Line, After airport"
+slug: "wifi-from-the-command-line"
+module: "networking"
+order: 44
+difficulty: "intermediate"
+summary: "The old airport utility is gone and network names are now hidden. Here is how to read signal quality and manage Wi-Fi today."
+commands: ["networksetup", "system_profiler", "wdutil"]
+tags: ["networking", "wifi"]
+related: ["network-interfaces-and-locations", "tcp-ip-stack-on-macos"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Many older guides use a hidden tool called `airport`. Apple has removed it,
+and replaced its diagnostic role with `wdutil` and the Wireless Diagnostics
+app.
+
+## Signal quality
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo wdutil info" },
+    { command: "system_profiler SPAirPortDataType | grep -E 'PHY Mode|Channel|Signal'", output: "          PHY Mode: 802.11ax\n          Channel: 36 (5GHz, 80MHz)\n          Signal / Noise: -52 dBm / -94 dBm" },
+  ]}
+/>
+
+Both values are negative. Signal closer to zero is stronger: around -50 dBm
+is very good and below about -70 dBm is weak. What matters most is the gap
+between signal and noise; 25 dB or more is comfortable.
+
+## Why the network name is missing
+
+<LessonDiagram
+  title="Asking for the network name"
+  nodes={[
+    ["c", 0, 0, "Command", "asks for Wi-Fi name"],
+    ["p", 1, 0, "Privacy check", "can reveal location", 1],
+    ["n", 2, 0, "Hidden", "redacted or missing"],
+    ["y", 1, 1, "Name shown", "permitted apps only"],
+  ]}
+  edges={[
+    ["c", "p", "requests", "A program asks which network the Mac is on."],
+    ["p", "n", "refused", "Network names can reveal where you are, so command-line tools generally get a redacted answer."],
+    ["p", "y", "allowed", "Apps you have granted Location Services access can read it."],
+  ]}
+/>
+
+<Pitfall>
+  `networksetup -getairportnetwork en0` can report "You are not associated
+  with an AirPort network" while the Mac is connected. Do not build scripts
+  that rely on the network name.
+</Pitfall>
+
+## Managing Wi-Fi
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "networksetup -listpreferredwirelessnetworks en0", output: "Preferred networks on en0:\n\tHomeNet\n\tCafeGuest" },
+    { command: "networksetup -setairportpower en0 off" },
+    { command: "networksetup -setairportpower en0 on" },
+    { command: "networksetup -setairportnetwork en0 HomeNet" },
+  ]}
+/>
+
+You can pass a password as a last argument to join, but it will then sit in
+your shell history. Joining through the Wi-Fi menu avoids that.
+
+## Scanning
+
+Hold **Option** and click the Wi-Fi menu bar icon to see live channel and
+signal details. In Wireless Diagnostics, **Window > Scan** lists nearby
+networks and their channels, which helps you find a crowded one.

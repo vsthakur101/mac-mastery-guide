@@ -1,0 +1,82 @@
+---
+title: "Diagnosing Web Services with curl"
+slug: "curl-and-http-diagnosis"
+module: "networking"
+order: 49
+difficulty: "intermediate"
+summary: "Read a request and response line by line, and use timing numbers to find whether DNS, the connection, TLS, or the server is slow."
+commands: ["curl", "networkQuality"]
+tags: ["networking", "debugging"]
+related: ["dns-deep-dive", "tcp-ip-stack-on-macos"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`curl` ships with macOS and shows exactly what a web server says, without a
+browser's cache, cookies, or extensions in the way.
+
+## The conversation
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "curl -sv https://example.com -o /dev/null", output: "* Connected to example.com (...) port 443\n> GET / HTTP/2\n> Host: example.com\n> Accept: */*\n< HTTP/2 200\n< content-type: text/html; charset=utf-8" },
+    { command: "curl -sI https://example.com" },
+    { command: "curl -sIL http://github.com" },
+  ]}
+/>
+
+Lines starting `>` are what you sent, `<` what came back, and `*` is curl's
+own commentary. `-I` asks for headers only and `-L` follows redirects.
+Status codes: 2xx success, 3xx redirect, 4xx the request was wrong, 5xx the
+server failed.
+
+## Where the time goes
+
+<LessonDiagram
+  title="One HTTPS request, stage by stage"
+  nodes={[
+    ["d", 0, 0, "DNS lookup", "name to address"],
+    ["t", 1, 0, "TCP connect", "handshake"],
+    ["s", 2, 0, "TLS handshake", "certificate and keys"],
+    ["q", 2, 1, "Request sent", "GET and headers"],
+    ["f", 1, 1, "First byte", "server has answered", 1],
+    ["e", 0, 1, "Download done", "whole body received"],
+  ]}
+  edges={[
+    ["d", "t", "then", "The name is resolved. curl reports this as time_namelookup."],
+    ["t", "s", "then", "The TCP connection is open at time_connect."],
+    ["s", "q", "send", "Encryption is ready at time_appconnect, and the request goes out."],
+    ["q", "f", "wait", "time_starttransfer marks the first byte back, so this gap is mostly the server."],
+    ["f", "e", "receive", "time_total includes downloading the rest."],
+  ]}
+/>
+
+```bash
+curl -s -o /dev/null https://example.com \
+  -w 'dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} first=%{time_starttransfer} total=%{time_total}\n'
+```
+
+The numbers are seconds from the start, so subtract neighbours to get each
+stage.
+
+## Narrowing it down
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "curl -sI --resolve example.com:443:192.0.2.10 https://example.com" },
+    { command: "networkQuality" },
+  ]}
+/>
+
+`--resolve` tests a particular server without touching DNS.
+`networkQuality` measures your internet connection's speed and
+responsiveness. HTTPie, a friendlier client, is a separate install.
+
+<Pitfall>
+  `-k` turns off certificate checking, so it hides the very problem you may
+  be looking for. And `-v` output can include passwords, tokens, and
+  cookies; remove them before sharing it.
+</Pitfall>

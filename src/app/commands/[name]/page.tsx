@@ -23,7 +23,7 @@ export default function CommandPage({
   params: Promise<{ name: string }>;
 }) {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="paper-sheet mx-auto px-6 py-10">
       <Suspense fallback={<CommandSkeleton />}>
         <CommandBody params={params} />
       </Suspense>
