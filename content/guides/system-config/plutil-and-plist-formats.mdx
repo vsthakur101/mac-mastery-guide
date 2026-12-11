@@ -1,0 +1,67 @@
+---
+title: "plutil: Reading and Converting Property Lists"
+slug: "plutil-and-plist-formats"
+module: "system-config"
+order: 61
+difficulty: "intermediate"
+summary: "Property lists come as XML or binary. Inspect, check and convert them with plutil, and extract a single value for a script."
+commands: ["plutil", "defaults"]
+tags: ["configuration", "scripting"]
+related: ["defaults-and-plists", "writing-launchd-jobs", "profiles-and-mdm"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A **property list** (plist) stores structured settings: dictionaries, arrays,
+text, numbers, dates and data. Preference files are usually binary, so `cat`
+shows noise.
+
+<LessonDiagram
+  title="One file, several views"
+  nodes={[
+    ["bin", 0, 0, "Binary plist", "starts with bplist00"],
+    ["pl", 1, 0, "plutil", "reads and converts", 1],
+    ["xml", 2, 0, "XML plist", "readable text"],
+    ["js", 1, 1, "JSON", "for other tools"],
+  ]}
+  edges={[
+    ["bin", "pl", "reads", "plutil recognises the format by itself."],
+    ["pl", "xml", "xml1", "It can rewrite the same data as XML."],
+    ["pl", "js", "json", "Or as JSON, if the values have JSON equivalents."],
+  ]}
+/>
+
+## Look without changing
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "head -c 8 ~/Library/Preferences/com.apple.dock.plist", output: "bplist00" },
+    { command: "plutil -p ~/Library/Preferences/com.apple.dock.plist" },
+    { command: "plutil -extract tilesize raw ~/Library/Preferences/com.apple.dock.plist" },
+  ]}
+/>
+
+`-p` prints a readable view. `-extract ... raw` prints one bare value, which
+suits scripts.
+
+## Check and convert
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "plutil -lint com.example.job.plist" },
+    { command: "plutil -convert xml1 -o - ~/Library/Preferences/com.apple.dock.plist" },
+    { command: "echo '{\"a\":1}' | plutil -convert xml1 -o - -" },
+  ]}
+/>
+
+`-lint` catches a malformed file before `launchd` rejects it. `-o -` writes
+to the screen. JSON has no date or data type, so some plists cannot be
+converted to it.
+
+<Pitfall>
+  Without `-o`, `-convert` rewrites the file **in place**. Keep `-o -` while
+  you are only looking.
+</Pitfall>

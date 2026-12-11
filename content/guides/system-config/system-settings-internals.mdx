@@ -1,0 +1,71 @@
+---
+title: "System Settings Internals: The Commands Behind the Panes"
+slug: "system-settings-internals"
+module: "system-config"
+order: 63
+difficulty: "intermediate"
+summary: "Each pane is a front end to preferences or system services. Reach the same facts from Terminal for displays, power, sharing and privacy."
+commands: ["open", "system_profiler", "pmset", "sharing", "scutil"]
+tags: ["configuration", "gui-vs-cli"]
+related: ["defaults-and-plists", "tcc-privacy-permissions", "network-interfaces-and-locations"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+System Settings is a shell around **app extensions**, one per pane. A pane
+saves preferences, or asks a system service to change something.
+
+<LessonDiagram
+  title="Behind one switch"
+  nodes={[
+    ["you", 0, 0, "You flip a switch", "in a pane"],
+    ["ext", 1, 0, "Settings pane", "an app extension", 1],
+    ["pref", 2, 0, "Preferences", "plist via cfprefsd"],
+    ["svc", 1, 1, "System service", "may need an admin"],
+    ["st", 2, 1, "System state", "power, network"],
+  ]}
+  edges={[
+    ["you", "ext", "change", "The pane receives your change."],
+    ["ext", "pref", "saves", "Personal choices are usually saved as preferences."],
+    ["ext", "svc", "or asks", "Machine-wide changes are handed to a privileged service."],
+    ["svc", "st", "applies", "The service changes the running system."],
+  ]}
+/>
+
+## Pane by pane
+
+| Pane | From Terminal |
+| --- | --- |
+| Displays | `system_profiler SPDisplaysDataType` |
+| Battery or Energy | `pmset -g` |
+| Sharing | `sharing -l`, `scutil --get LocalHostName` |
+| Privacy & Security | `fdesetup status`, `spctl --status` |
+| Network | `networksetup`, `scutil --nwi` |
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "pmset -g custom" },
+    { command: "sharing -l" },
+  ]}
+/>
+
+`pmset -g custom` shows separate values for battery and mains power on a
+laptop. `sharing -l` lists the folders shared over the network.
+
+## Open a pane directly
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "open x-apple.systempreferences:com.apple.Displays-Settings.extension" },
+    { command: "ls /System/Library/ExtensionKit/Extensions | grep -i settings" },
+  ]}
+/>
+
+<Callout type="tip">
+  Not every switch has a supported command. Where one is missing, a script
+  that clicks through the window will break with the next redesign; a
+  configuration profile is the sturdier choice.
+</Callout>

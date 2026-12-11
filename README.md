@@ -35,10 +35,10 @@ added:
 - **Print stylesheet** — guide pages print cleanly: chrome and action buttons hidden, colors forced to light mode regardless of the active theme.
 - **A real bug fix**: `npm run sync-content` used to wipe and reinsert every guide with fresh ids on each run, which broke (or outright failed, via a `FOREIGN KEY` error) any existing bookmark/progress data. It now upserts by natural key (slug/name) so ids stay stable — see `docs/04-DATA-MODEL.md`.
 
-**Phase 5 (content authoring) is underway.** Modules 0–5 (Orientation, The
+**Phase 5 (content authoring) is underway.** Modules 0–6 (Orientation, The
 Shell & Terminal, The Filesystem, Processes, Memory & the Kernel, Networking,
-and Security & Privacy) are complete: 59 guides, each with an animated
-step-through diagram. 23 guides remain across Modules 6–9 (see
+Security & Privacy, and System Configuration) are complete: 66 guides, each
+with an animated step-through diagram. 16 guides remain across Modules 7–9 (see
 [docs/02-CONTENT-OUTLINE.md](docs/02-CONTENT-OUTLINE.md)).
 
 Visit `/dev/components` (not in the nav) to see every MDX component with

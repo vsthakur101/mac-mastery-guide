@@ -140,6 +140,14 @@ const COMMAND_DESCRIPTIONS: Record<string, string> = {
   dseditgroup: "Check or change the members of a group.",
   visudo: "Edit the sudoers policy with a syntax check before saving.",
   bioutil: "Read and change Touch ID settings.",
+  defaults: "Read and write the preference settings apps and macOS store.",
+  sfltool: "Inspect login item and shared file list records.",
+  open: "Open a file, folder, app, or settings pane as the Finder would.",
+  sharing: "List and manage shared folders.",
+  profiles: "Show configuration profiles and management enrollment.",
+  softwareupdate: "List, download, and install Apple software updates.",
+  pkgutil: "Inspect installer packages and the receipts they leave.",
+  installer: "Install a .pkg package from the command line.",
 };
 
 // Mirrors docs/02-CONTENT-OUTLINE.md's taxonomy and ordering.
