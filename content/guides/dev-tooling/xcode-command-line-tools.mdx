@@ -1,0 +1,68 @@
+---
+title: "Xcode Command Line Tools: The Toolbox Under Your Toolbox"
+slug: "xcode-command-line-tools"
+module: "dev-tooling"
+order: 68
+difficulty: "beginner"
+summary: "git, make and the compiler come from a separate download. See how the /usr/bin stand-ins find them and how xcode-select switches."
+commands: ["xcode-select", "xcrun", "pkgutil"]
+tags: ["tooling"]
+related: ["homebrew-internals", "git-on-macos", "software-update-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS does not include a working compiler or `git` by itself. The **Command
+Line Tools** supply them, and many installers, Homebrew among them, rely on
+them.
+
+<LessonDiagram
+  title="Running /usr/bin/git"
+  nodes={[
+    ["cmd", 0, 0, "You run git", "/usr/bin/git"],
+    ["shim", 1, 0, "Stand-in", "a small launcher", 1],
+    ["sel", 1, 1, "xcode-select", "active directory"],
+    ["real", 2, 0, "Real git", "inside the tools"],
+  ]}
+  edges={[
+    ["cmd", "shim", "runs", "The program in /usr/bin is only a launcher."],
+    ["shim", "sel", "asks", "It looks up which developer directory is active."],
+    ["shim", "real", "hands over", "Then it runs the real tool from that directory."],
+  ]}
+/>
+
+## Install and check
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "xcode-select --install" },
+    { command: "xcode-select -p", output: "/Library/Developer/CommandLineTools" },
+    { command: "xcrun --find clang", output: "/Library/Developer/CommandLineTools/usr/bin/clang" },
+    { command: "pkgutil --pkg-info=com.apple.pkg.CLTools_Executables" },
+  ]}
+/>
+
+`xcrun` finds a tool in the active directory. Updates to the tools arrive
+through **Software Update**.
+
+## Tools or full Xcode?
+
+The Command Line Tools are enough for most terminal work. You need **Xcode**
+to build iOS apps or use `xcodebuild`. With both installed, choose one:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo xcode-select -s /Applications/Xcode.app" },
+    { command: "sudo xcode-select --reset" },
+  ]}
+/>
+
+For one command only, set `DEVELOPER_DIR` instead of switching.
+
+<Callout type="tip">
+  `invalid active developer path`, often after a major macOS upgrade, means
+  the tools are missing or stale. Run `xcode-select --install` again.
+</Callout>

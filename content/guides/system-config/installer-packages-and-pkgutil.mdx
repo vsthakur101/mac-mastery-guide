@@ -1,0 +1,67 @@
+---
+title: "Installer Packages: Inside a .pkg and pkgutil"
+slug: "installer-packages-and-pkgutil"
+module: "system-config"
+order: 66
+difficulty: "advanced"
+summary: "Open a package before running it, check who signed it, and use receipts to see what an installer put on your Mac."
+commands: ["pkgutil", "installer", "spctl"]
+tags: ["configuration", "security"]
+related: ["gatekeeper-and-code-signing", "archives-and-compression", "where-everything-lives"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A **package** holds files to copy, a list of where they go, and optional
+**scripts** that run during installation, often as `root`.
+
+<LessonDiagram
+  title="Installing a package"
+  nodes={[
+    ["pkg", 0, 0, "Package", "payload and scripts"],
+    ["chk", 1, 0, "Signature check", "who made it?"],
+    ["ins", 2, 0, "Installer", "may run as root", 1],
+    ["fs", 2, 1, "Files on disk", "from the payload"],
+    ["rec", 1, 1, "Receipt", "/var/db/receipts"],
+  ]}
+  edges={[
+    ["pkg", "chk", "opened", "A downloaded package is assessed when you open it."],
+    ["chk", "ins", "accepted", "The installer shows what will happen and asks for your password."],
+    ["ins", "fs", "copies", "The payload is copied into place and the scripts run."],
+    ["fs", "rec", "records", "A receipt notes the package, its version and its files."],
+  ]}
+/>
+
+## Look before you install
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "pkgutil --check-signature tool.pkg" },
+    { command: "spctl -a -vv -t install tool.pkg" },
+    { command: "pkgutil --expand-full tool.pkg ~/Desktop/tool" },
+  ]}
+/>
+
+`--expand-full` unpacks everything without installing, so you can read the
+scripts. The command-line installer is
+`sudo installer -pkg tool.pkg -target /`.
+
+## What did it install?
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "pkgutil --pkgs" },
+    { command: "pkgutil --pkg-info com.example.tool" },
+    { command: "pkgutil --files com.example.tool" },
+  ]}
+/>
+
+Paths from `--files` are relative to the `location` that `--pkg-info` reports.
+
+<Pitfall>
+  macOS has no general uninstaller. `pkgutil --forget` deletes only the
+  **receipt**; every installed file stays where it is.
+</Pitfall>

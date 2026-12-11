@@ -1,0 +1,81 @@
+---
+title: "This Mac Can't See a Printer or Share"
+slug: "cant-see-device-on-network"
+module: "troubleshooting"
+order: 81
+difficulty: "intermediate"
+summary: "Check the app's local network permission, the address, Bonjour discovery, the service port and the sign-in, one layer at a time."
+commands: ["ping", "dns-sd", "nc", "smbutil"]
+tags: ["troubleshooting", "networking"]
+related: ["bonjour-and-mdns", "network-interfaces-and-locations", "tcc-privacy-permissions", "unified-logging"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Finding a device and using it are separate steps. Test them separately.
+
+<LessonDiagram
+  title="Layer by layer"
+  nodes={[
+    ["a", 0, 0, "App allowed?", "Local Network"],
+    ["n", 1, 0, "Same network?", "address"],
+    ["b", 2, 0, "Name found?", "Bonjour", 1],
+    ["p", 2, 1, "Port open?", "the service"],
+    ["l", 1, 1, "Signed in?", "user, password"],
+  ]}
+  edges={[
+    ["a", "n", "yes", "Without permission, an app finds nothing at all."],
+    ["n", "b", "yes", "Both ends need to be on a network that can reach each other."],
+    ["b", "p", "yes", "The name resolves, so test the service itself."],
+    ["p", "l", "yes", "The service answers, so what is left is the account."],
+  ]}
+/>
+
+## Permission and address
+
+On Sequoia and later, check **System Settings > Privacy & Security > Local
+Network** for the app that cannot see the device. Then:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ipconfig getifaddr en0" },
+    { command: "ping -c 3 nas.local" },
+  ]}
+/>
+
+Guest Wi-Fi often stops devices talking to each other. Some devices ignore
+`ping`, so silence alone proves little.
+
+## Discovery
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "dns-sd -B _smb._tcp" },
+    { command: "dns-sd -B _ipp._tcp" },
+  ]}
+/>
+
+The first looks for file shares, the second for printers. It keeps listening,
+so press Control-C when done.
+
+## Service and sign-in
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "nc -vz -G 3 nas.local 445" },
+    { command: "smbutil view //alice@nas.local" },
+  ]}
+/>
+
+SMB file sharing uses port 445 and IPP printing port 631. If the name fails but
+the address works, discovery is the problem, not the share.
+
+<Callout type="tip">
+  The macOS firewall filters **incoming** connections. If others cannot reach
+  your Mac, check its Sharing settings and firewall; turning your firewall off
+  will not help you find a printer.
+</Callout>

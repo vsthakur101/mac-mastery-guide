@@ -1,0 +1,74 @@
+---
+title: "Version Managers: How They Rearrange PATH"
+slug: "version-managers-and-path"
+module: "dev-tooling"
+order: 69
+difficulty: "intermediate"
+summary: "mise, asdf and language-specific managers work by changing which program PATH finds first. Know the two methods and how to debug them."
+commands: ["which", "type", "mise"]
+tags: ["tooling", "shell"]
+related: ["path-and-environment-variables", "dotfile-load-order", "homebrew-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Two projects may need two versions of the same language. A **version
+manager** keeps several and arranges for the right one to be found.
+
+<LessonDiagram
+  title="Finding the right node"
+  nodes={[
+    ["you", 0, 0, "You type node", "in a project"],
+    ["path", 1, 0, "PATH search", "first match wins", 1],
+    ["shim", 2, 0, "Shim", "the manager's stub"],
+    ["cfg", 2, 1, "Project file", ".tool-versions"],
+    ["bin", 1, 1, "Chosen version", "the real program"],
+  ]}
+  edges={[
+    ["you", "path", "lookup", "The shell searches the PATH folders in order."],
+    ["path", "shim", "finds", "The manager's folder comes first, so its stub is found."],
+    ["shim", "cfg", "reads", "The stub reads which version this folder asks for."],
+    ["cfg", "bin", "selects", "It then runs that version."],
+  ]}
+/>
+
+## Two methods
+
+- **Shims**: a folder of stand-in programs sits early on `PATH`. `asdf` works
+  this way, and `mise` can too.
+- **Activation**: a shell hook rewrites `PATH` each time the prompt appears.
+  This is what `mise activate` does.
+
+Activation happens only in your interactive shell. Scripts and editors that
+start programs directly may need shims instead.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "eval \"$(mise activate zsh)\"" },
+    { command: "mise use node@24" },
+    { command: "mise which node" },
+  ]}
+/>
+
+Put the first line in `~/.zshrc`. `use` records the version in a file in the
+project, so the next person gets the same one.
+
+## When the wrong version runs
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "type -a node" },
+    { command: "print -l $path" },
+  ]}
+/>
+
+`type -a` shows **every** match in search order. Seeing two or three is common,
+for instance one from an installer package and one from Homebrew.
+
+<Pitfall>
+  Keep one manager per language. Two of them competing to be first on `PATH`
+  produce results that change with the order of lines in your dotfiles.
+</Pitfall>

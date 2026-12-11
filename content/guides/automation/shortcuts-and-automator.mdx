@@ -1,0 +1,77 @@
+---
+title: "Shortcuts and Automator: Visual Automation, Scriptable"
+slug: "shortcuts-and-automator"
+module: "automation"
+order: 73
+difficulty: "beginner"
+summary: "Run your shortcuts from Terminal with files in and out, know what Automator is still for, and when a shell script is the better tool."
+commands: ["shortcuts", "automator"]
+tags: ["automation"]
+related: ["osascript-and-applescript", "robust-shell-scripts", "packaging-scripts-as-launchagents"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**Shortcuts** is Apple's current visual automation app. The `shortcuts`
+command lets scripts use anything you build there.
+
+<LessonDiagram
+  title="A shortcut run from Terminal"
+  nodes={[
+    ["in", 0, 0, "Input file", "-i"],
+    ["cmd", 1, 0, "shortcuts run", "by name"],
+    ["s", 2, 0, "Your shortcut", "its actions", 1],
+    ["out", 2, 1, "Output file", "-o"],
+  ]}
+  edges={[
+    ["in", "cmd", "passed", "You can give the shortcut a file to work on."],
+    ["cmd", "s", "runs", "The command finds the shortcut by its name."],
+    ["s", "out", "writes", "Whatever the shortcut returns can be saved."],
+  ]}
+/>
+
+## From the command line
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "shortcuts list" },
+    { command: "shortcuts run \"Resize Image\" -i photo.jpg -o small.jpg" },
+    { command: "shortcuts view \"Resize Image\"" },
+  ]}
+/>
+
+`Resize Image` stands for a shortcut of your own. Inside a shortcut, the **Run
+Shell Script** action goes the other direction.
+
+## Automations
+
+macOS Tahoe added **automations** to Shortcuts on the Mac: a shortcut can start
+at a time of day, when files change in a folder, or when a display connects.
+On Sonoma and Sequoia, use a LaunchAgent for that.
+
+## Where Automator fits
+
+Automator still ships and runs existing workflows, including from Terminal:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "automator -i photo.jpg ~/Library/Services/Convert.workflow" },
+  ]}
+/>
+
+For something new, start in Shortcuts.
+
+| Task | Reach for |
+| --- | --- |
+| Chaining actions inside apps | Shortcuts |
+| Files, text and command-line tools | a shell script |
+| An app that offers neither | AppleScript |
+
+<Callout type="tip">
+  A shortcut is awkward to compare or review as text. If you want your
+  automation in version control, keep the logic in a script and let the
+  shortcut call it.
+</Callout>

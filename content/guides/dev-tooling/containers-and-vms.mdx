@@ -1,0 +1,75 @@
+---
+title: "Containers and VMs: Linux on a Mac"
+slug: "containers-and-vms"
+module: "dev-tooling"
+order: 71
+difficulty: "advanced"
+summary: "A Mac runs Linux containers inside a virtual machine. What Docker Desktop and Apple's frameworks do, and what Apple silicon changes."
+commands: ["docker", "sysctl"]
+tags: ["tooling", "virtualization"]
+related: ["apple-silicon-vs-intel", "xnu-mach-plus-bsd", "homebrew-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A container is not a small computer: it shares a **Linux kernel**. macOS has a
+different kernel, XNU, so Linux containers on a Mac always run inside a
+**virtual machine**.
+
+<LessonDiagram
+  title="docker run on a Mac"
+  nodes={[
+    ["cli", 0, 0, "docker run", "on your Mac"],
+    ["vm", 1, 0, "Linux VM", "run by Docker", 1],
+    ["fw", 1, 1, "Virtualization", "Apple's framework"],
+    ["c", 2, 0, "Containers", "share its kernel"],
+  ]}
+  edges={[
+    ["cli", "vm", "sends", "The command-line tool talks to the engine inside the VM."],
+    ["vm", "fw", "runs on", "The VM can be hosted by Apple's Virtualization framework."],
+    ["vm", "c", "starts", "Containers start inside the VM and share its Linux kernel."],
+  ]}
+/>
+
+## What your Mac offers
+
+**Hypervisor.framework** is the low-level interface to the processor's
+virtualization support. **Virtualization.framework** builds complete virtual
+machines on it, for Linux and, on Apple silicon, for macOS.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sysctl kern.hv_support", output: "kern.hv_support: 1" },
+  ]}
+/>
+
+## Processor architecture
+
+On Apple silicon, containers are `arm64` unless you ask otherwise.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "docker run --rm alpine uname -m" },
+    { command: "docker run --rm --platform linux/amd64 alpine uname -m" },
+  ]}
+/>
+
+The second runs an Intel image through emulation, which is slower and not
+always faithful. Docker Desktop can use **Rosetta** for it when its virtual
+machine manager is set to Apple's Virtualization framework.
+
+## The choices
+
+- **Docker Desktop**: one shared Linux VM, with a graphical app and Compose.
+- **Apple's `container` tool**: open source, for Apple silicon and macOS 26 or
+  later, with a separate lightweight VM for each container.
+- **A full VM app**: when you want a whole Linux or Windows desktop.
+
+<Pitfall>
+  Folders shared into a container cross the VM boundary, so thousands of small
+  files can be slow. Keep dependencies and build output inside a container
+  volume.
+</Pitfall>

@@ -1,0 +1,81 @@
+---
+title: "Git on macOS: Apple's Git, Homebrew's and the Keychain"
+slug: "git-on-macos"
+module: "dev-tooling"
+order: 70
+difficulty: "intermediate"
+summary: "Which git you are running, how it keeps your HTTPS token in the keychain, and the two Mac filesystem habits that surprise repositories."
+commands: ["git", "security"]
+tags: ["tooling", "security"]
+related: ["xcode-command-line-tools", "keychain-internals", "homebrew-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+The `git` that comes with the Command Line Tools is **Apple's build**. You can
+install a newer one with Homebrew; `PATH` decides which you get.
+
+<LessonDiagram
+  title="Pushing over HTTPS"
+  nodes={[
+    ["git", 0, 0, "git push", "over HTTPS"],
+    ["help", 1, 0, "Credential helper", "osxkeychain", 1],
+    ["kc", 2, 0, "Login keychain", "your token"],
+    ["srv", 0, 1, "Git server", "checks the token"],
+  ]}
+  edges={[
+    ["git", "help", "asks", "Git asks its credential helper for a username and token."],
+    ["help", "kc", "reads", "The helper looks in your login keychain."],
+    ["git", "srv", "sends", "Git sends them to the server over the encrypted connection."],
+  ]}
+/>
+
+## Which git?
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "which -a git" },
+    { command: "git --version", output: "git version 2.54.0 (Apple Git-157)" },
+    { command: "git config --show-origin --get-all credential.helper", output: "file:/Library/Developer/CommandLineTools/usr/share/git-core/gitconfig\tosxkeychain" },
+  ]}
+/>
+
+Apple's build says so in its version, and already points at the keychain.
+
+## A stored token
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "security find-internet-password -s github.com" },
+    { command: "printf 'protocol=https\\nhost=github.com\\n\\n' | git credential reject" },
+  ]}
+/>
+
+The first shows that an item exists without printing the secret. The second
+tells Git to forget it, which is the fix after a token expires: the next push
+asks again.
+
+## Two Mac habits
+
+Finder leaves `.DS_Store` files everywhere. Ignore them once for all your
+repositories:
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "echo .DS_Store >> ~/.gitignore_global" },
+    { command: "git config --global core.excludesFile ~/.gitignore_global" },
+  ]}
+/>
+
+The default filesystem ignores letter case, so `Readme.md` and `README.md`
+are one file on your Mac and two on a Linux server. Rename with `git mv` so
+the change is recorded.
+
+<Callout type="tip">
+  For SSH remotes the keychain helper plays no part. The SSH agent holds your
+  key instead.
+</Callout>

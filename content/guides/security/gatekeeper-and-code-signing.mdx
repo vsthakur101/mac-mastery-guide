@@ -1,0 +1,76 @@
+---
+title: "Gatekeeper and Code Signing: Why Downloads Get Checked"
+slug: "gatekeeper-and-code-signing"
+module: "security"
+order: 51
+difficulty: "intermediate"
+summary: "A quarantine flag, a code signature and notarization decide whether a downloaded app opens. Inspect each with xattr, codesign and spctl."
+commands: ["spctl", "codesign", "xattr"]
+tags: ["security", "gui-vs-cli"]
+related: ["extended-attributes-xattr", "app-sandbox-and-entitlements", "system-integrity-protection"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**Gatekeeper** is the check macOS runs before it first opens something you
+downloaded. It asks who made the app, whether the app has changed since, and
+whether Apple has scanned it.
+
+<LessonDiagram
+  title="Opening a downloaded app"
+  nodes={[
+    ["dl", 0, 0, "Download", "gets quarantine flag"],
+    ["gk", 1, 0, "Gatekeeper", "on first open", 1],
+    ["sig", 2, 0, "Signature + notary", "who, and unchanged?"],
+    ["run", 2, 1, "App opens", "after you confirm"],
+    ["no", 1, 1, "Blocked", "with an explanation"],
+  ]}
+  edges={[
+    ["dl", "gk", "opened", "A quarantined app is stopped for assessment the first time you open it."],
+    ["gk", "sig", "checks", "Gatekeeper reads the code signature and the notarization ticket."],
+    ["sig", "run", "passes", "A valid, notarized app opens after you confirm."],
+    ["gk", "no", "fails", "An unsigned, altered or unnotarized app is blocked."],
+  ]}
+/>
+
+## Ask Gatekeeper yourself
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "spctl --status", output: "assessments enabled" },
+    { command: "spctl -a -vv -t exec /System/Applications/Calculator.app", output: "/System/Applications/Calculator.app: accepted\nsource=Apple System\norigin=macOS Software Signing" },
+  ]}
+/>
+
+For an app from outside the App Store, look for
+`source=Notarized Developer ID`. The `origin` line names the developer.
+
+## Read the signature
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "codesign -dv --verbose=2 /System/Applications/Calculator.app" },
+    { command: "codesign --verify --deep --strict -v /System/Applications/Calculator.app", output: "/System/Applications/Calculator.app: valid on disk\n/System/Applications/Calculator.app: satisfies its Designated Requirement" },
+  ]}
+/>
+
+The first command lists the identifier, the signing authorities and flags.
+`runtime` among the flags means the **hardened runtime** is on, which
+notarization requires. The second confirms that no file in the bundle has
+changed since signing.
+
+## When an app is blocked
+
+Since macOS Sequoia, Control-clicking and choosing **Open** no longer skips
+the check. Try to open the app, then go to **System Settings > Privacy &
+Security** and choose **Open Anyway**. The `spctl` options that used to add
+rules or switch Gatekeeper off are deprecated in the same releases.
+
+<Pitfall>
+  `xattr -d com.apple.quarantine` removes the flag, and with it the check. Use
+  it only on something you built or can vouch for, never because a web page
+  told you to.
+</Pitfall>

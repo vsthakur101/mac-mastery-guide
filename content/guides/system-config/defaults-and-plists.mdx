@@ -1,0 +1,81 @@
+---
+title: "defaults and Property Lists: What a Setting Really Changes"
+slug: "defaults-and-plists"
+module: "system-config"
+order: 60
+difficulty: "intermediate"
+summary: "Most settings are keys in property lists. Read and write them with defaults, and find the key behind a switch by comparing before and after."
+commands: ["defaults", "killall"]
+tags: ["configuration", "gui-vs-cli"]
+related: ["plutil-and-plist-formats", "system-settings-internals", "app-sandbox-and-entitlements"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Many switches you flip on a Mac are stored as a **key and value** in a
+property list. The `defaults` command reads and writes them.
+
+<LessonDiagram
+  title="Where a setting goes"
+  nodes={[
+    ["ui", 0, 0, "A settings switch", "or an app"],
+    ["d", 1, 1, "defaults", "command line"],
+    ["cf", 1, 0, "cfprefsd", "caches and saves", 1],
+    ["f", 2, 0, "Property list", "~/Library/Preferences"],
+  ]}
+  edges={[
+    ["ui", "cf", "sets", "An app hands the new value to the preferences daemon."],
+    ["d", "cf", "or sets", "defaults goes through the same daemon."],
+    ["cf", "f", "saves", "cfprefsd writes the property list to disk when it is ready."],
+  ]}
+/>
+
+## Read
+
+A **domain** is usually the app's bundle identifier. `-g` means the global
+settings that every app sees.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "defaults read com.apple.dock tilesize" },
+    { command: "defaults read-type com.apple.dock autohide", output: "Type is boolean" },
+    { command: "defaults find autohide" },
+  ]}
+/>
+
+## Write and undo
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "defaults write com.apple.dock autohide -bool true" },
+    { command: "killall Dock" },
+    { command: "defaults delete com.apple.dock autohide" },
+  ]}
+/>
+
+Many apps read a setting only at launch, so restart them. `delete` removes
+your value and the app's built-in default returns.
+
+## Find the key behind a switch
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "defaults read > ~/before.txt" },
+    { command: "defaults read > ~/after.txt" },
+    { command: "diff ~/before.txt ~/after.txt" },
+  ]}
+/>
+
+Run the first command, change one thing in System Settings, then run the
+other two. Add `-currentHost` to both reads for settings tied to this
+particular Mac.
+
+<Pitfall>
+  Do not edit a preferences file in a text editor: `cfprefsd` may overwrite
+  your change with its cached copy. Most keys are undocumented and can stop
+  working in any update.
+</Pitfall>

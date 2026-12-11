@@ -1,0 +1,68 @@
+---
+title: "Profiles and MDM: How Managed Macs Are Configured"
+slug: "profiles-and-mdm"
+module: "system-config"
+order: 64
+difficulty: "advanced"
+summary: "Configuration profiles carry settings, and MDM delivers them. Check whether your Mac is enrolled and read a profile before you trust it."
+commands: ["profiles", "security"]
+tags: ["configuration", "security"]
+related: ["plutil-and-plist-formats", "software-update-internals", "vpn-configuration-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A **configuration profile** is a property list of settings, called payloads:
+Wi-Fi networks, VPN, certificates, restrictions. **Mobile Device Management**
+(MDM) lets an organisation send them to its Macs.
+
+<LessonDiagram
+  title="A managed setting arrives"
+  nodes={[
+    ["mdm", 0, 0, "MDM server", "your organisation"],
+    ["aps", 1, 0, "Apple push", "a nudge to check in"],
+    ["mac", 2, 0, "Your Mac", "asks for commands", 1],
+    ["pro", 2, 1, "Profile applied", "settings enforced"],
+  ]}
+  edges={[
+    ["mdm", "aps", "notify", "The server asks Apple's push service to wake the Mac."],
+    ["aps", "mac", "push", "The Mac then contacts the server and collects what is waiting."],
+    ["mac", "pro", "installs", "The profile is installed and its settings take effect."],
+  ]}
+/>
+
+## Is this Mac managed?
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "profiles status -type enrollment", output: "Enrolled via DEP: No\nMDM enrollment: No" },
+    { command: "profiles list" },
+    { command: "sudo profiles list" },
+  ]}
+/>
+
+The first `list` shows your own profiles, the second those of the whole Mac.
+Installed profiles also appear in **System Settings > General > Device
+Management**.
+
+## Read a profile before installing it
+
+A `.mobileconfig` file is a plist, often wrapped in a signature.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "security cms -D -i company.mobileconfig" },
+  ]}
+/>
+
+You install a profile through System Settings; the `profiles` command no
+longer does it for you.
+
+<Pitfall>
+  A profile can add a trusted certificate or send your traffic through a
+  proxy, which is enough to read what you thought was private. Install one
+  only from an organisation you have reason to trust.
+</Pitfall>

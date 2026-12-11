@@ -1,0 +1,69 @@
+---
+title: "Login Items and Background Items"
+slug: "login-and-background-items"
+module: "system-config"
+order: 62
+difficulty: "intermediate"
+summary: "What starts when you log in: apps you chose, launchd agents and items apps register. Find them in System Settings and from Terminal."
+commands: ["launchctl", "sfltool"]
+tags: ["configuration", "processes"]
+related: ["writing-launchd-jobs", "launchd-why-it-replaced-everything", "system-settings-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Software can start itself in more than one way. **System Settings > General >
+Login Items & Extensions** shows two lists: apps that **open at login**, and
+apps allowed to work **in the background**.
+
+<LessonDiagram
+  title="An app adds a background item"
+  nodes={[
+    ["app", 0, 0, "App", "registers a helper"],
+    ["btm", 1, 0, "Task management", "records your choice", 1],
+    ["ld", 2, 0, "launchd", "runs it if allowed"],
+    ["you", 1, 1, "You", "System Settings"],
+  ]}
+  edges={[
+    ["app", "btm", "registers", "The app asks macOS to run a helper for it, and you are notified."],
+    ["you", "btm", "allow or not", "You can switch the item off in Login Items & Extensions."],
+    ["btm", "ld", "if allowed", "Only allowed items are started by launchd."],
+  ]}
+/>
+
+## The launchd folders
+
+Older software, and your own jobs, use property lists in three places.
+
+| Folder | Runs as | When |
+| --- | --- | --- |
+| `~/Library/LaunchAgents` | you | you log in |
+| `/Library/LaunchAgents` | each user | they log in |
+| `/Library/LaunchDaemons` | usually root | the Mac starts |
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ls ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons" },
+    { command: "launchctl list | head" },
+    { command: "launchctl print-disabled gui/$(id -u)" },
+  ]}
+/>
+
+## The background item records
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo sfltool dumpbtm" },
+  ]}
+/>
+
+It prints what the system has registered, including items that do not appear
+as a file in those folders.
+
+<Pitfall>
+  Deleting a file you do not recognise can break software you use. Switch the
+  item off first, and remove an app with its own uninstaller if it has one.
+</Pitfall>

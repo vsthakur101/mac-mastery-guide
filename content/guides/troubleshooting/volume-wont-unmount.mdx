@@ -1,0 +1,79 @@
+---
+title: "A Volume Won't Eject"
+slug: "volume-wont-unmount"
+module: "troubleshooting"
+order: 79
+difficulty: "intermediate"
+summary: "Find what is holding a disk open with lsof, close it, and know the risk before you force an unmount."
+commands: ["lsof", "diskutil", "mdutil", "tmutil"]
+tags: ["troubleshooting", "filesystem"]
+related: ["lsof-open-files-and-sockets", "disk-utilities-deep-dive", "spotlight-mdfind-mdls", "time-machine-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+macOS refuses to eject a volume while a program has something on it open. That
+protects your data.
+
+<LessonDiagram
+  title="From in use to ejected"
+  nodes={[
+    ["e", 0, 0, "Eject fails", "disk in use"],
+    ["l", 1, 0, "Find holder", "lsof"],
+    ["c", 2, 0, "Close it", "app or shell"],
+    ["u", 2, 1, "Unmount", "diskutil"],
+    ["f", 1, 1, "Force", "last resort", 1],
+  ]}
+  edges={[
+    ["e", "l", "who?", "Ask which processes have files open on the volume."],
+    ["l", "c", "then", "Quit that app, or move your shell somewhere else."],
+    ["c", "u", "retry", "Unmount again now that nothing is using it."],
+    ["u", "f", "still busy", "Force only when you accept losing unsaved writes."],
+  ]}
+/>
+
+## Find the holder
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo lsof /Volumes/Backup" },
+  ]}
+/>
+
+Given a mount point, `lsof` lists everything open on that volume. `sudo`
+includes processes belonging to other users.
+
+| What you see | What to do |
+| --- | --- |
+| `zsh` or `bash` | that shell is inside the volume: `cd ~` |
+| An app or preview | close the document or quit the app |
+| `mds`, `mdworker` | Spotlight is indexing; wait |
+| `backupd` | Time Machine is working; stop it or wait |
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "tmutil status" },
+    { command: "mdutil -s /Volumes/Backup" },
+  ]}
+/>
+
+## Unmount
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "diskutil unmount /Volumes/Backup" },
+    { command: "diskutil unmount force /Volumes/Backup" },
+  ]}
+/>
+
+`diskutil eject` detaches a whole disk, all its volumes included. For a drive
+you do not want indexed, add it under **Spotlight** privacy in System Settings.
+
+<Pitfall>
+  Forcing an unmount while data is being written can damage files. If nothing
+  will release the disk, shutting the Mac down is safer than pulling the cable.
+</Pitfall>

@@ -1,0 +1,71 @@
+---
+title: "FileVault: How Your Password Protects the Disk"
+slug: "filevault-and-disk-encryption"
+module: "security"
+order: 55
+difficulty: "intermediate"
+summary: "Apple silicon always encrypts the internal disk. FileVault makes unlocking it depend on you. Check it with fdesetup and keep the recovery key."
+commands: ["fdesetup", "diskutil", "sysadminctl"]
+tags: ["security", "filesystem"]
+related: ["apfs-internals", "secure-enclave-and-biometrics", "disk-utilities-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+On Apple silicon and T2 Macs, the internal disk is **already encrypted** in
+hardware. **FileVault** changes who can unlock it: without your password or
+recovery key, the data stays unreadable.
+
+<LessonDiagram
+  title="Unlocking after a restart"
+  nodes={[
+    ["you", 0, 0, "Your password", "or recovery key"],
+    ["se", 1, 0, "Secure Enclave", "holds the secrets", 1],
+    ["key", 2, 0, "Volume key", "released"],
+    ["data", 2, 1, "Data volume", "becomes readable"],
+  ]}
+  edges={[
+    ["you", "se", "enter", "After a restart you type your password at the unlock screen."],
+    ["se", "key", "unwraps", "A correct secret releases the volume's key."],
+    ["key", "data", "decrypts", "Files are then decrypted as they are read."],
+  ]}
+/>
+
+## Check it
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "fdesetup status", output: "FileVault is On." },
+    { command: "diskutil apfs listCryptoUsers /" },
+    { command: "sysadminctl -secureTokenStatus alice" },
+  ]}
+/>
+
+`listCryptoUsers` shows the identities that can unlock the volume, typically
+your account and a **personal recovery key**. An account needs a **secure
+token** to be one of them.
+
+## The recovery key
+
+You get a recovery key when FileVault is turned on. Since macOS Tahoe you can
+find it again in the **Passwords** app. Keep a copy somewhere that does not
+depend on this Mac.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo fdesetup validaterecovery" },
+    { command: "sudo fdesetup changerecovery -personal" },
+  ]}
+/>
+
+The first checks that a key you wrote down still works. The second replaces it
+with a new one.
+
+<Pitfall>
+  Lose both your password and the recovery key and the data is gone. Nobody,
+  Apple included, can decrypt it for you. A backup is the other half of
+  encryption.
+</Pitfall>

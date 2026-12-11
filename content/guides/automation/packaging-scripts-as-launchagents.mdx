@@ -1,0 +1,88 @@
+---
+title: "From Script to Scheduled Job: Packaging a LaunchAgent"
+slug: "packaging-scripts-as-launchagents"
+module: "automation"
+order: 75
+difficulty: "advanced"
+summary: "Give a script a stable home, a LaunchAgent, a known environment, logs you can search and an install step that is safe to repeat."
+commands: ["launchctl", "plutil", "logger"]
+tags: ["launchd", "automation", "scripting"]
+related: ["writing-launchd-jobs", "robust-shell-scripts", "cron-vs-launchd", "unified-logging"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A script that works when you type it can still fail on a schedule: it starts
+with **no shell setup** and nobody watching. Package it so that neither
+matters.
+
+<LessonDiagram
+  title="What a scheduled script needs"
+  nodes={[
+    ["src", 0, 0, "Your script", "in a repository"],
+    ["bin", 1, 0, "Fixed location", "~/.local/bin"],
+    ["job", 2, 0, "LaunchAgent", "when to run it", 1],
+    ["log", 2, 1, "Unified log", "what happened"],
+  ]}
+  edges={[
+    ["src", "bin", "install", "Copy the script somewhere that will not move."],
+    ["bin", "job", "named in", "The property list points at it by full path."],
+    ["job", "log", "reports", "The running script records what it did."],
+  ]}
+/>
+
+## Make the script self-reliant
+
+Near the top, state what it would otherwise inherit from your shell, and give
+it a way to report:
+
+```bash
+export PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+log_msg() { logger -t com.example.backup "$*"; }
+log_msg "backup started"
+```
+
+## An install step you can repeat
+
+Beside the script, keep the property list from the earlier launchd guide with
+`ProgramArguments` set to the installed script, then run:
+
+```bash
+#!/bin/bash
+set -euo pipefail
+
+label=com.example.backup
+plist="$HOME/Library/LaunchAgents/$label.plist"
+
+mkdir -p "$HOME/.local/bin" "$HOME/Library/LaunchAgents"
+install -m 755 backup.sh "$HOME/.local/bin/backup.sh"
+plutil -lint "$label.plist"
+cp "$label.plist" "$plist"
+
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$plist"
+```
+
+`bootout` removes any earlier copy, so running the installer again applies
+your changes.
+
+## Check on it
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "launchctl kickstart -k gui/$(id -u)/com.example.backup" },
+    { command: "launchctl print gui/$(id -u)/com.example.backup | grep 'last exit'" },
+    { command: "/usr/bin/log show --last 1h --predicate 'process == \"logger\"'" },
+  ]}
+/>
+
+If the Mac is asleep at the scheduled time, launchd runs the job after it
+wakes; several missed times count as one.
+
+<Callout type="tip">
+  Your agent appears in **System Settings > General > Login Items &
+  Extensions**, where it can be switched off. Check there if it silently stops
+  running.
+</Callout>

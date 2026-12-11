@@ -1,0 +1,81 @@
+---
+title: "The App Sandbox: Containers and Entitlements"
+slug: "app-sandbox-and-entitlements"
+module: "security"
+order: 56
+difficulty: "advanced"
+summary: "A sandboxed app sees its own container and what it was granted. Read an app's entitlements with codesign and watch denials in the log."
+commands: ["codesign", "ls"]
+tags: ["security", "filesystem"]
+related: ["gatekeeper-and-code-signing", "tcc-privacy-permissions", "xpc-and-interprocess-communication"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+The **App Sandbox** limits what a program can reach, so that a bug in it does
+not expose everything you own. **Entitlements**, signed into the app, list the
+extra abilities it asks for.
+
+<LessonDiagram
+  title="What a sandboxed app can reach"
+  nodes={[
+    ["app", 0, 0, "Sandboxed app", "opens a file"],
+    ["box", 1, 0, "Sandbox", "kernel check", 1],
+    ["own", 2, 0, "Its container", "allowed"],
+    ["pick", 0, 1, "Open panel", "you choose a file"],
+    ["rest", 1, 1, "Other files", "denied by default"],
+  ]}
+  edges={[
+    ["app", "box", "file access", "The kernel checks each request against the app's profile."],
+    ["box", "own", "allowed", "The app's own container is open to it."],
+    ["box", "rest", "refused", "Anything it was not granted is denied."],
+    ["app", "pick", "asks", "The app can show an open panel, which runs outside the sandbox."],
+    ["pick", "rest", "grants one", "The file you pick becomes accessible to the app."],
+  ]}
+/>
+
+## Read an app's entitlements
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "codesign -d --entitlements - /System/Applications/Calculator.app" },
+  ]}
+/>
+
+| Entitlement | Allows |
+| --- | --- |
+| `com.apple.security.app-sandbox` | turns the sandbox on |
+| `com.apple.security.network.client` | outgoing connections |
+| `com.apple.security.files.user-selected.read-write` | files you pick |
+| `com.apple.security.print` | printing |
+
+Apps from the Mac App Store must be sandboxed. Apps downloaded elsewhere may
+not be, so check rather than assume.
+
+## Containers
+
+Each sandboxed app gets a private home under
+`~/Library/Containers/<bundle-id>/Data`. Apps from one developer can share data
+in `~/Library/Group Containers`. That is why a setting you expect in
+`~/Library/Preferences` is sometimes inside a container.
+
+## System profiles and denials
+
+macOS services have their own rule files, written in a Scheme-like language.
+You can read them; `sandbox-exec`, which applied such rules by hand, is
+deprecated.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "ls /System/Library/Sandbox/Profiles | head -3" },
+    { command: "log show --last 5m --predicate 'sender == \"Sandbox\"'" },
+  ]}
+/>
+
+<Callout type="tip">
+  The log is full of harmless denials: software often probes for things it does
+  not need. Look for the process that is actually misbehaving.
+</Callout>

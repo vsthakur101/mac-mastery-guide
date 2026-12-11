@@ -1,0 +1,75 @@
+---
+title: "Secure Enclave, Touch ID and Apple Watch Unlock"
+slug: "secure-enclave-and-biometrics"
+module: "security"
+order: 59
+difficulty: "advanced"
+summary: "What is protected by separate hardware and what is only software: Secure Enclave keys, Touch ID matching and unlocking with Apple Watch."
+commands: ["bioutil", "system_profiler"]
+tags: ["security"]
+related: ["filevault-and-disk-encryption", "keychain-internals", "apple-silicon-vs-intel"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+The **Secure Enclave** is a separate processor inside Apple silicon and the T2
+chip. It holds secrets that the main system can **use but never read**.
+
+<LessonDiagram
+  title="A Touch ID check"
+  nodes={[
+    ["f", 0, 0, "Your finger", "on the sensor"],
+    ["se", 1, 0, "Secure Enclave", "compares inside", 1],
+    ["key", 2, 0, "Protected key", "never leaves"],
+    ["os", 1, 1, "macOS", "told yes or no"],
+    ["app", 0, 1, "App", "gets the result"],
+  ]}
+  edges={[
+    ["f", "se", "sensor data", "The sensor's reading goes to the Secure Enclave."],
+    ["se", "key", "unlocks", "A match lets the Enclave use the protected key."],
+    ["se", "os", "yes / no", "macOS learns the outcome, never your fingerprint."],
+    ["os", "app", "continues", "The app carries on if the answer was yes."],
+  ]}
+/>
+
+## Look at your setup
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "bioutil -r" },
+    { command: "system_profiler SPiBridgeDataType" },
+  ]}
+/>
+
+`bioutil -r` shows what biometrics may do. The second command reports the
+security chip's firmware and, on Apple silicon, the boot security level.
+
+## Why you still need a password
+
+macOS asks for the password again after a restart or logout, after several
+failed fingerprint attempts, and after a long time without unlocking. Touch ID
+is a convenience layered on the password, not a replacement for it.
+
+## Apple Watch unlock
+
+Your watch can unlock the Mac when it is on your wrist, unlocked and close by.
+Both devices must use the same Apple Account with two-factor authentication,
+with Bluetooth and Wi-Fi on. After a restart you type the password first.
+
+## Hardware or software?
+
+| Protection | Enforced by |
+| --- | --- |
+| Fingerprint matching | Secure Enclave |
+| Limits on password guesses | Secure Enclave |
+| FileVault keys | Secure Enclave |
+| Privacy prompts (TCC) | software |
+| The app sandbox | the kernel |
+
+<Callout type="tip">
+  A key created inside the Secure Enclave cannot be exported or backed up. That
+  is its strength, and the reason to have a second way into anything that
+  depends on it.
+</Callout>

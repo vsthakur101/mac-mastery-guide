@@ -1,0 +1,68 @@
+---
+title: "Software Update Internals"
+slug: "software-update-internals"
+module: "system-config"
+order: 65
+difficulty: "intermediate"
+summary: "How macOS finds, downloads and applies updates, what softwareupdate can do from Terminal, and where the install log is."
+commands: ["softwareupdate"]
+tags: ["configuration", "maintenance"]
+related: ["system-integrity-protection", "profiles-and-mdm", "apfs-internals"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+The `softwareupdated` service asks Apple's **catalog** what applies to your
+Mac. A system update is installed into a new sealed copy of the system
+volume, which takes over at restart.
+
+<LessonDiagram
+  title="From catalog to restart"
+  nodes={[
+    ["cat", 0, 0, "Apple catalog", "what is available"],
+    ["su", 1, 0, "softwareupdated", "checks and fetches", 1],
+    ["dl", 2, 0, "Prepared update", "downloaded"],
+    ["sys", 2, 1, "New system volume", "used after restart"],
+  ]}
+  edges={[
+    ["cat", "su", "lists", "The service learns which updates apply to this Mac."],
+    ["su", "dl", "downloads", "It downloads and prepares the update while you work."],
+    ["dl", "sys", "restart", "At restart the Mac starts from the updated, sealed system."],
+  ]}
+/>
+
+## From Terminal
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "softwareupdate --list" },
+    { command: "softwareupdate --history" },
+    { command: "sudo softwareupdate --install --recommended" },
+  ]}
+/>
+
+Listing needs no password; installing does. On Apple silicon, an operating
+system update must also be authorised by an account that owns the disk.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "softwareupdate --list-full-installers" },
+    { command: "grep -i softwareupdate /var/log/install.log | tail -5" },
+  ]}
+/>
+
+The first lists complete installers, for reinstalling or for another Mac.
+
+## What happens automatically
+
+**General > Software Update** has the automatic options, including security
+data such as malware definitions. Small fixes called **Background Security
+Improvements** have their own switch under **Privacy & Security**.
+
+<Callout type="tip">
+  There is no supported command for a home user to postpone an update for a
+  set time. Organisations do that through device management.
+</Callout>

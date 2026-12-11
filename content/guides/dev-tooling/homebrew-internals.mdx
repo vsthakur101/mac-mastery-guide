@@ -1,0 +1,83 @@
+---
+title: "Homebrew Internals: Where Everything Actually Goes"
+slug: "homebrew-internals"
+module: "dev-tooling"
+order: 67
+difficulty: "intermediate"
+summary: "Formulae, casks and taps, the Cellar and its symlinks, why the prefix differs by processor, and what brew doctor is telling you."
+commands: ["brew"]
+tags: ["tooling", "configuration"]
+related: ["path-and-environment-variables", "apple-silicon-vs-intel", "version-managers-and-path"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+Homebrew installs software into its **own folder**, the prefix, and links it
+onto your `PATH`. macOS's own files are left alone.
+
+<LessonDiagram
+  title="What brew install does"
+  nodes={[
+    ["you", 0, 0, "brew install", "a name"],
+    ["idx", 1, 0, "Package index", "formulae and casks"],
+    ["bot", 2, 0, "Bottle", "a prebuilt download", 1],
+    ["cel", 2, 1, "Cellar", "a folder per version"],
+    ["bin", 1, 1, "prefix/bin", "symlinks on PATH"],
+  ]}
+  edges={[
+    ["you", "idx", "looks up", "brew finds the definition for that name."],
+    ["idx", "bot", "downloads", "It usually fetches a build that is ready to use."],
+    ["bot", "cel", "unpacks", "Each version gets its own folder in the Cellar."],
+    ["cel", "bin", "links", "Symlinks in the prefix point at the version in use."],
+  ]}
+/>
+
+## The words
+
+- A **formula** describes a command-line program or library.
+- A **cask** installs an app, usually into `/Applications`.
+- A **tap** is a repository of extra formulae or casks.
+
+## The prefix
+
+The prefix is `/opt/homebrew` on Apple silicon and `/usr/local` on Intel Macs.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "brew --prefix", output: "/opt/homebrew" },
+    { command: "brew --cellar", output: "/opt/homebrew/Cellar" },
+    { command: "ls -l $(brew --prefix)/bin | head" },
+  ]}
+/>
+
+Your shell finds these programs because of
+`eval "$(/opt/homebrew/bin/brew shellenv)"`, normally placed in `~/.zprofile`.
+
+## Third-party taps
+
+A formula is code that runs on your Mac. Recent Homebrew releases will not
+load one from a tap you have not trusted; `brew trust` records that choice.
+Read what a tap does before you allow it.
+
+## Look after it
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "brew doctor" },
+    { command: "brew leaves" },
+    { command: "brew cleanup --dry-run" },
+    { command: "brew bundle dump" },
+  ]}
+/>
+
+`doctor` reports likely problems; many warnings are harmless if everything
+works. `leaves` lists what nothing else depends on, and `bundle dump` writes a
+`Brewfile` that can rebuild your setup on another Mac.
+
+<Pitfall>
+  Do not run `brew` with `sudo` to get past a permission error. Find out why the
+  files changed owner instead.
+</Pitfall>
