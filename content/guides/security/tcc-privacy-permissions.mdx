@@ -1,0 +1,70 @@
+---
+title: "TCC: The Database Behind Every Privacy Prompt"
+slug: "tcc-privacy-permissions"
+module: "security"
+order: 53
+difficulty: "intermediate"
+summary: "Camera, microphone, screen and folder access are recorded per app. Learn how the prompts work and reset them with tccutil."
+commands: ["tccutil"]
+tags: ["security", "permissions", "gui-vs-cli"]
+related: ["system-integrity-protection", "app-sandbox-and-entitlements", "file-permissions-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**TCC** (Transparency, Consent, and Control) records which apps may use your
+camera, microphone, screen, contacts and protected folders. It sits on top of
+file permissions: owning a file is not enough.
+
+<LessonDiagram
+  title="An app asks for the camera"
+  nodes={[
+    ["app", 0, 0, "App", "wants the camera"],
+    ["d", 1, 0, "tccd", "decides", 1],
+    ["db", 2, 0, "TCC database", "your past answers"],
+    ["ask", 1, 1, "Prompt", "asks you once"],
+    ["res", 0, 1, "Allow or refuse", "remembered"],
+  ]}
+  edges={[
+    ["app", "d", "request", "The system routes the request to the tccd service."],
+    ["d", "db", "looks up", "tccd looks for a stored decision for this app and service."],
+    ["d", "ask", "no record", "With no record, you see a prompt."],
+    ["ask", "res", "answer", "Your answer is stored and used next time."],
+  ]}
+/>
+
+## Where you manage it
+
+**System Settings > Privacy & Security** lists each service and the apps that
+asked. Some, such as **Full Disk Access**, never prompt: you add the app
+yourself.
+
+## Reset a decision
+
+`tccutil` supports one operation, `reset`, which forgets answers so the app
+asks again.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "osascript -e 'id of app \"Safari\"'", output: "com.apple.Safari" },
+    { command: "tccutil reset Camera com.apple.Safari" },
+    { command: "tccutil reset Microphone" },
+  ]}
+/>
+
+With a bundle identifier, only that app is reset. Without one, every app's
+answer for the service is cleared. Other service names include
+`ScreenCapture`, `Accessibility`, `AddressBook`, `Calendar` and `Photos`.
+
+## Why Terminal says "Operation not permitted"
+
+Command-line tools use the permissions of the app that launched them. If `ls`
+cannot read part of your Library, it is the **terminal app** that lacks
+access, and `sudo` will not change that.
+
+<Pitfall>
+  Giving a terminal Full Disk Access gives it to every script you run there.
+  Grant it for a task that needs it, then remove it.
+</Pitfall>

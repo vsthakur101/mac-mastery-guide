@@ -131,11 +131,14 @@ function TerminalLine({
     >
       <div className="group flex items-center justify-between gap-2">
         <div className="flex gap-2">
-          <span className="text-neutral-500">{prompt}</span>
-          <span>
-            {typedCommand}
-            {animate && typedCommand.length < step.command.length && (
-              <span className="animate-pulse">▌</span>
+          <span className="text-[#a9b99d] sm:shrink-0 sm:whitespace-nowrap">{prompt}</span>
+          {/* The untyped rest holds its space so wrapping doesn't change. */}
+          <span className="wrap-anywhere">
+            {pending ? step.command : typedCommand}
+            {!pending && animate && typedCommand.length < step.command.length && (
+              <>
+                <span className="invisible">{step.command.slice(typedCommand.length)}</span>
+              </>
             )}
           </span>
         </div>

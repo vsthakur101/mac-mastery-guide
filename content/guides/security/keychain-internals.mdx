@@ -1,0 +1,75 @@
+---
+title: "Keychain Internals: Where Passwords and Certificates Live"
+slug: "keychain-internals"
+module: "security"
+order: 54
+difficulty: "intermediate"
+summary: "The login and System keychains, the Passwords app, and storing a secret for a script with the security command instead of a text file."
+commands: ["security"]
+tags: ["security", "scripting"]
+related: ["ssh-deep-dive", "secure-enclave-and-biometrics", "tcc-privacy-permissions"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+A **keychain** is an encrypted store for passwords, keys and certificates.
+Each item also records which programs may read it without asking you.
+
+<LessonDiagram
+  title="A script reads a saved secret"
+  nodes={[
+    ["s", 0, 0, "Your script", "needs a token"],
+    ["sec", 1, 0, "security", "the CLI tool"],
+    ["kc", 2, 0, "Login keychain", "encrypted", 1],
+    ["acl", 2, 1, "Access list", "may this one read?"],
+    ["out", 1, 1, "Secret", "or a prompt"],
+  ]}
+  edges={[
+    ["s", "sec", "asks", "The script asks the security tool for an item by name."],
+    ["sec", "kc", "searches", "The tool searches the keychains, which must be unlocked."],
+    ["kc", "acl", "checks", "The item's access list says which programs are trusted."],
+    ["acl", "out", "releases", "A trusted program gets the secret; others cause a prompt."],
+  ]}
+/>
+
+## The keychains on your Mac
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "security list-keychains", output: "    \"/Users/alice/Library/Keychains/login.keychain-db\"\n    \"/Library/Keychains/System.keychain\"" },
+    { command: "security default-keychain", output: "    \"/Users/alice/Library/Keychains/login.keychain-db\"" },
+  ]}
+/>
+
+- **login** is yours. It unlocks when you sign in.
+- **System** holds machine-wide items such as saved Wi-Fi passwords.
+- **System Roots**, under `/System`, holds the certificate authorities macOS
+  trusts.
+
+Passwords and passkeys that sync through iCloud are kept separately, in a
+newer data protection keychain. Manage those in the **Passwords** app; these
+commands do not list all of them.
+
+## Keep a script's token out of the file
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "security add-generic-password -a alice -s demo-token -w" },
+    { command: "security find-generic-password -s demo-token" },
+    { command: "TOKEN=$(security find-generic-password -s demo-token -w)" },
+    { command: "security delete-generic-password -s demo-token" },
+  ]}
+/>
+
+With `-w` **last** and no value, `add-generic-password` prompts for the
+secret, so it never appears in your shell history. `find` shows only the
+item's details unless you add `-w`.
+
+<Pitfall>
+  An item the `security` tool created is readable by that tool, so any script
+  running as you can fetch it. This keeps secrets out of files and backups of
+  your code, not away from malware in your account.
+</Pitfall>

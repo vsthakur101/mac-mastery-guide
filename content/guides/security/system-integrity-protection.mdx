@@ -1,0 +1,74 @@
+---
+title: "System Integrity Protection: What Even root Cannot Change"
+slug: "system-integrity-protection"
+module: "security"
+order: 52
+difficulty: "intermediate"
+summary: "SIP and the sealed system volume protect macOS itself. Check their state with csrutil, and know why turning them off rarely fixes anything."
+commands: ["csrutil", "ls", "mount"]
+tags: ["security", "filesystem"]
+related: ["where-everything-lives", "sudo-and-least-privilege", "tracing-syscalls-dtrace-fs-usage"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+**System Integrity Protection** (SIP) is a rule enforced by the kernel:
+certain system files and processes may not be modified, even by `root`.
+
+<LessonDiagram
+  title="A write attempted as root"
+  nodes={[
+    ["root", 0, 0, "sudo command", "running as root"],
+    ["sip", 1, 0, "SIP", "enforced by kernel", 1],
+    ["no", 2, 0, "Refused", "/System, /usr, /bin"],
+    ["ok", 1, 1, "Written", "/usr/local, /Library"],
+  ]}
+  edges={[
+    ["root", "sip", "write", "The command asks to change a file."],
+    ["sip", "no", "protected", "Protected locations are refused, whoever is asking."],
+    ["sip", "ok", "elsewhere", "Other locations follow ordinary permissions."],
+  ]}
+/>
+
+## Check the state
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "csrutil status", output: "System Integrity Protection status: enabled." },
+    { command: "csrutil authenticated-root status", output: "Authenticated Root status: enabled" },
+    { command: "ls -ldO /System /usr /usr/local" },
+  ]}
+/>
+
+The `-O` flag shows file flags. **`restricted`** marks a path SIP protects,
+and you will not find it on `/usr/local`.
+
+## The sealed system volume
+
+The operating system lives on its own read-only volume, sealed with a
+cryptographic hash tree and checked as it is read.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "mount | head -1", output: "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)" },
+  ]}
+/>
+
+Only a macOS update changes it. Your files and installed software live on the
+separate Data volume.
+
+## What else SIP restricts
+
+SIP also stops debuggers and tracing tools from attaching to Apple's
+protected processes, and keeps unapproved kernel extensions from loading.
+Turning it off requires starting up in **recovery** and running
+`csrutil disable` there.
+
+<Pitfall>
+  "Operation not permitted" seldom means SIP should be off. Put your own tools
+  in `/usr/local` or `/opt/homebrew`, and check privacy permissions, which are
+  a separate system covered in the next chapter.
+</Pitfall>

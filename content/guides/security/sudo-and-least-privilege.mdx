@@ -1,0 +1,76 @@
+---
+title: "sudo and Least Privilege on Your Own Mac"
+slug: "sudo-and-least-privilege"
+module: "security"
+order: 58
+difficulty: "intermediate"
+summary: "How sudo decides who may run what, how long it remembers you, Touch ID for sudo, and habits that limit the damage of a mistake."
+commands: ["sudo", "visudo"]
+tags: ["security", "permissions"]
+related: ["users-and-directory-services", "system-integrity-protection", "file-permissions-deep-dive"]
+macosVersions: ["Sonoma", "Sequoia", "Tahoe"]
+lastVerified: "2026-12-11"
+status: "published"
+---
+
+`sudo` runs **one command** with another user's rights, normally `root`'s. On
+macOS, members of the `admin` group may use it.
+
+<LessonDiagram
+  title="What sudo does"
+  nodes={[
+    ["you", 0, 0, "You run sudo", "with a command"],
+    ["pol", 1, 0, "sudoers policy", "are you allowed?", 1],
+    ["auth", 2, 0, "Authenticate", "password or Touch ID"],
+    ["run", 2, 1, "Runs as root", "that command only"],
+    ["no", 1, 1, "Refused", "and logged"],
+  ]}
+  edges={[
+    ["you", "pol", "request", "sudo reads the policy in /etc/sudoers."],
+    ["pol", "auth", "allowed", "If you may run it, you prove it is you."],
+    ["pol", "no", "not listed", "Otherwise the attempt is refused."],
+    ["auth", "run", "success", "The command runs with root's rights, then they end."],
+  ]}
+/>
+
+## See what you are allowed
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sudo -l" },
+    { command: "sudo -k" },
+  ]}
+/>
+
+After you authenticate, `sudo` does not ask again for a few minutes in that
+terminal. `sudo -k` forgets that at once.
+
+## Change the policy safely
+
+Always use `sudo visudo`, which checks the syntax before saving. A broken
+`sudoers` file can lock you out of `sudo`.
+
+## Touch ID for sudo
+
+macOS ships a template for a local file that survives updates.
+
+<Terminal
+  prompt="alice@macbook ~ %"
+  steps={[
+    { command: "sed 's/^#auth/auth/' /etc/pam.d/sudo_local.template | sudo tee /etc/pam.d/sudo_local" },
+  ]}
+/>
+
+## Least privilege
+
+- Use `sudo` for a single command rather than opening a root shell.
+- Read a script before running it with `sudo`, especially one piped from
+  `curl`.
+- Consider a standard account for daily use and a separate administrator.
+- The `root` account is disabled by default. Leave it that way.
+
+<Pitfall>
+  A `NOPASSWD: ALL` rule lets anything running as you become root silently.
+  If automation truly needs it, allow one exact command and no more.
+</Pitfall>
