@@ -4,7 +4,8 @@
 // docs/05-COMPONENT-SPEC.md. Props are unchanged from Phase 1 (plus the new
 // `mode`/`copyable` options), so Phase 1 guide content keeps working as-is.
 import { useEffect, useMemo, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 import { FlowTransfer, type FlowStep } from "./flow-steps";
 
 type Step = { command: string; output?: string; flow?: FlowStep };

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 // Editorial, stepped diagram following the diagram-design skill's connector and
 // motion rules: complete when static, orthogonal connectors, at most 8 steps.

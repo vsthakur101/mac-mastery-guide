@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 // An animated directory tree for filesystem-heavy guides — see
 // docs/05-COMPONENT-SPEC.md. The spec's original sketch only had a `root`

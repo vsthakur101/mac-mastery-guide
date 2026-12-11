@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./use-reduced-motion";
 
 // The interactive rwx/octal visualizer for Module 2's permission guides —
 // see docs/05-COMPONENT-SPEC.md. `initial` is a 9-character rwx string like
